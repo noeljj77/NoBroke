@@ -1,0 +1,62 @@
+import type { Backup } from "../../shared/backup.ts";
+import type { Category } from "../../shared/categories.ts";
+import type { Day } from "../../shared/dates.ts";
+import type { AppState, Batch, Expense, Settings } from "../../shared/schemas.ts";
+
+/** What the screens need from storage. The real API and the demo both provide it. */
+export interface Backend {
+  /** Set in the demo, where every day is the same day. */
+  fixedToday: Day | null;
+  load(): Promise<AppState>;
+  range(from: Day, to: Day): Promise<Expense[]>;
+  backup(): Promise<Backup>;
+  saveExpense(expense: Expense): Promise<Expense>;
+  saveBatch(batch: Batch): Promise<void>;
+  saveSettings(settings: Settings): Promise<void>;
+  saveRule(word: string, category: Category): Promise<void>;
+  signOut(): Promise<void>;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      ...(body !== undefined && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
+  } catch {
+    throw new ApiError("You seem to be offline. Check your connection, then try again.", 0);
+  }
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = (data as { error?: string } | null)?.error;
+    throw new ApiError(message ?? "The server did not answer properly. Try again.", response.status);
+  }
+  return data as T;
+}
+
+export const signIn = (passcode: string) => request<unknown>("POST", "/session", { passcode });
+
+export const api: Backend = {
+  fixedToday: null,
+  load: () => request("GET", "/state"),
+  range: (from, to) => request("GET", `/expenses?from=${from}&to=${to}`),
+  backup: () => request("GET", "/backup"),
+  saveExpense: (expense) => request("PUT", "/expenses", expense),
+  saveBatch: async (batch) => void (await request("POST", "/batch", batch)),
+  saveSettings: async (settings) => void (await request("PUT", "/settings", settings)),
+  saveRule: async (word, category) => void (await request("PUT", "/rules", { word, category })),
+  signOut: async () => void (await request("DELETE", "/session")),
+};

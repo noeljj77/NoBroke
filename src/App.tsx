@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useState } from "react";
+import { monthOf } from "../shared/dates.ts";
+import { stillToCharge } from "../shared/renewals.ts";
+import type { AppState, Expense } from "../shared/schemas.ts";
+import { safeToSpend } from "../shared/stats.ts";
+import { api, ApiError, type Backend } from "./data/api.ts";
+import { createDemo } from "./data/demo.ts";
+import { useWallet, useWalletState, WalletContext } from "./data/wallet.ts";
+import { Expenses } from "./screens/Expenses.tsx";
+import { Home } from "./screens/Home.tsx";
+import { SettingsScreen } from "./screens/Settings.tsx";
+import { Setup, SignIn } from "./screens/Welcome.tsx";
+import { Icon } from "./ui/bits.tsx";
+import { type Draft, ExpenseSheet } from "./ui/ExpenseSheet.tsx";
+import { QuickAdd } from "./ui/QuickAdd.tsx";
+import { inMonth } from "./ui/text.ts";
+import { useKeyboardSpace } from "./ui/useKeyboardSpace.ts";
+
+type Stage =
+  | { name: "loading" }
+  | { name: "signed-out" }
+  | { name: "problem"; message: string }
+  | { name: "open"; backend: Backend; first: AppState };
+
+export function App() {
+  const [stage, setStage] = useState<Stage>({ name: "loading" });
+  const open = useCallback(
+    (backend: Backend) =>
+      backend.load().then(
+        (first) => setStage({ name: "open", backend, first }),
+        (error: unknown) =>
+          setStage(
+            error instanceof ApiError && error.status === 401
+              ? { name: "signed-out" }
+              : { name: "problem", message: error instanceof Error ? error.message : "Something went wrong." },
+          ),
+      ),
+    [],
+  );
+  const signedOut = useCallback(() => setStage({ name: "signed-out" }), []);
+  useEffect(() => void open(api), [open]);
+
+  switch (stage.name) {
+    case "loading":
+      return <p className="sr-only" role="status">Opening NoBroke</p>;
+    case "signed-out":
+      return <SignIn onSignedIn={() => void open(api)} onDemo={() => void open(createDemo())} />;
+    case "problem":
+      return (
+        <main className="mx-auto grid min-h-dvh max-w-md content-center gap-5 p-6">
+          <h1 className="text-3xl font-bold">NoBroke could not open</h1>
+          <p>{stage.message}</p>
+          <button type="button" className="btn-main justify-self-start" onClick={() => void open(api)}>
+            Try again
+          </button>
+        </main>
+      );
+    case "open":
+      return <Wallet backend={stage.backend} first={stage.first} onSignedOut={signedOut} />;
+  }
+}
+
+function Wallet({ backend, first, onSignedOut }: { backend: Backend; first: AppState; onSignedOut: () => void }) {
+  const wallet = useWalletState(backend, first, onSignedOut);
+  return (
+    <WalletContext value={wallet}>
+      {wallet.settings ? <Main /> : <Setup rate={wallet.rate} onDone={wallet.saveSettings} />}
+      <ToastBar toast={wallet.toast} onHide={wallet.hideToast} raised={wallet.settings !== null} />
+    </WalletContext>
+  );
+}
+
+const TABS = [
+  ["home", "Home", "home"],
+  ["expenses", "Expenses", "list"],
+  ["settings", "Settings", "settings"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+const readTab = (): Tab => TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "home";
+
+function Main() {
+  const wallet = useWallet();
+  const { settings, expenses, subscriptions, today, rate } = wallet;
+  const [tab, setTab] = useState<Tab>(readTab);
+  const [sheet, setSheet] = useState<{ key: number; editing?: Expense; start?: Draft } | null>(null);
+  const typing = useKeyboardSpace();
+
+  useEffect(() => {
+    const onHash = () => {
+      setTab(readTab());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const go = (next: Tab) => {
+    location.hash = next;
+  };
+  const edit = (expense: Expense) => setSheet({ key: Date.now(), editing: expense });
+  const start = (draft: Draft) => setSheet({ key: Date.now(), start: draft });
+
+  const safe = safeToSpend({
+    budget: settings.budget,
+    entries: expenses.filter(inMonth(monthOf(today))),
+    stillToCharge: stillToCharge(subscriptions, today, settings.home, rate),
+    today,
+    currency: settings.home,
+    rate,
+  });
+
+  return (
+    <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <nav
+        aria-label="Main"
+        className={`fixed inset-x-0 bottom-0 z-30 bg-ink pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:block lg:h-dvh lg:border-r lg:border-line lg:p-5 ${typing ? "hidden" : ""}`}
+      >
+        <p className="figure mb-8 hidden text-3xl lg:block">NoBroke</p>
+        <ul className="flex lg:grid lg:gap-1">
+          {TABS.map(([id, label, icon]) => (
+            <li key={id} className="flex-1">
+              <a
+                href={`#${id}`}
+                aria-current={tab === id ? "page" : undefined}
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-base ${tab === id ? "text-text lg:bg-raised" : "text-soft"}`}
+              >
+                <Icon name={icon} />
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="mx-auto w-full max-w-5xl">
+        <main
+          className={`px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-8 ${tab === "settings" ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]" : "pb-[calc(env(safe-area-inset-bottom)+12.5rem)] lg:pb-4"}`}
+        >
+          {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
+          {tab === "home" && <Home safe={safe} onOpen={edit} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
+          {tab === "expenses" && <Expenses onOpen={edit} />}
+          {tab === "settings" && <SettingsScreen />}
+        </main>
+        {tab !== "settings" && (
+          <div
+            className={`fixed inset-x-0 z-20 border-t border-line bg-ink px-3 py-3 lg:sticky lg:bottom-0 lg:border-0 lg:px-6 lg:pb-6 ${typing ? "bottom-(--keyboard)" : "bottom-[calc(env(safe-area-inset-bottom)+3.5rem)]"}`}
+          >
+            <QuickAdd share={safe.state === "no-budget" ? null : safe.share} onForm={start} />
+          </div>
+        )}
+      </div>
+
+      {sheet && (
+        <ExpenseSheet
+          key={sheet.key}
+          {...(sheet.editing && { editing: sheet.editing })}
+          {...(sheet.start && { start: sheet.start })}
+          onClose={() => setSheet(null)}
+          onOpen={start}
+        />
+      )}
+    </div>
+  );
+}
+
+function ToastBar({ toast, onHide, raised }: {
+  toast: { id: number; text: string; actions: { label: string; run: () => void }[] } | null;
+  onHide: () => void;
+  raised: boolean;
+}) {
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(onHide, toast.actions.length > 0 ? 7000 : 4500);
+    return () => clearTimeout(timer);
+  }, [toast, onHide]);
+  return (
+    <div role="status" className={`pointer-events-none fixed inset-x-3 z-40 mx-auto max-w-md ${raised ? "bottom-[calc(env(safe-area-inset-bottom)+max(var(--keyboard,0px),3.5rem)+8.5rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+1rem)]"} lg:bottom-28`}>
+      {toast && (
+        <div className="pointer-events-auto flex flex-wrap items-center gap-x-1 rounded-2xl bg-text py-1.5 pl-4 pr-1.5 text-ink">
+          <span className="min-w-0 flex-1 py-2.5 font-semibold wrap-anywhere">{toast.text}</span>
+          {toast.actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className="min-h-11 rounded-xl px-3 font-bold underline underline-offset-4 focus-visible:outline-ink"
+              onClick={() => {
+                onHide();
+                action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

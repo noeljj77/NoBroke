@@ -7,6 +7,7 @@ export default tseslint.config(
   { ignores: ["dist", ".wrangler", "worker/worker-configuration.d.ts"] },
   js.configs.recommended,
   tseslint.configs.strict,
+  { files: ["**/*.mjs"], languageOptions: { globals: globals.node } },
   { files: ["src/**/*.{ts,tsx}"], ...reactHooks.configs.flat.recommended },
   { files: ["src/**/*.{ts,tsx}"], languageOptions: { globals: globals.browser } },
 );

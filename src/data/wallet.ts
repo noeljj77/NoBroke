@@ -1,0 +1,238 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Category } from "../../shared/categories.ts";
+import { addMonths, type Day, monthEnd, monthOf, monthStart, todayIn } from "../../shared/dates.ts";
+import { type AppState, BATCH_SIZE, type Batch, type Expense, type Settings } from "../../shared/schemas.ts";
+import { ApiError, type Backend } from "./api.ts";
+
+export interface Toast {
+  id: number;
+  text: string;
+  actions: { label: string; run: () => void }[];
+}
+
+type NewExpense = Omit<Expense, "id" | "rate" | "updatedAt" | "deleted">;
+
+/** Always newer than the version it replaces, even if this device's clock is behind. */
+export const stamp = (previous = 0) => Math.max(Date.now(), previous + 1);
+
+const twoMonths = (today: Day) => [monthOf(today), monthOf(addMonths(monthStart(today), -1))];
+const byId = (list: Expense[]) => new Map(list.map((e) => [e.id, e]));
+
+export function useWalletState(backend: Backend, first: AppState, onSignedOut: () => void) {
+  const [state, setState] = useState(first);
+  const [expenses, setExpenses] = useState(() => byId([...first.owing, ...first.expenses]));
+  const [months, setMonths] = useState<ReadonlySet<string> | "all">(() => new Set(twoMonths(first.today)));
+  const [today, setToday] = useState(first.today);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastId = useRef(0);
+
+  const say = useCallback((text: string, actions: Toast["actions"] = []) => {
+    toastId.current += 1;
+    setToast({ id: toastId.current, text, actions });
+  }, []);
+  const hideToast = useCallback(() => setToast(null), []);
+
+  const failed = useCallback(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) onSignedOut();
+      else say(error instanceof Error ? error.message : "That did not work. Try again.");
+    },
+    [onSignedOut, say],
+  );
+
+  const refresh = useCallback(async () => {
+    const fresh = await backend.load();
+    setState(fresh);
+    setToday(fresh.today);
+    setExpenses(byId([...fresh.owing, ...fresh.expenses]));
+    setMonths(new Set(twoMonths(fresh.today)));
+  }, [backend]);
+
+  const timeZone = state.settings?.timeZone ?? "Asia/Dubai";
+  useEffect(() => {
+    if (backend.fixedToday) return;
+    // An installed app can stay open for days, so look again whenever he comes back.
+    const onReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      setToday(todayIn(timeZone));
+      refresh().catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) onSignedOut();
+      });
+    };
+    const timer = setInterval(() => setToday(todayIn(timeZone)), 30_000);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [backend, timeZone, refresh, onSignedOut]);
+
+  const needMonth = useCallback(
+    async (month: string) => {
+      const day = `${month}-01`;
+      const list = await backend.range(day, monthEnd(day));
+      setExpenses((now) => new Map([...now, ...byId(list)]));
+      setMonths((now) => (now === "all" ? now : new Set([...now, month])));
+    },
+    [backend],
+  );
+
+  const needEverything = useCallback(async () => {
+    const list = await backend.range("2000-01-01", "9999-12-31");
+    setExpenses((now) => new Map([...now, ...byId(list)]));
+    setMonths("all");
+  }, [backend]);
+
+  const put = useCallback((expense: Expense) => setExpenses((now) => new Map(now).set(expense.id, expense)), []);
+
+  /** Shows the change at once, and puts things back if it could not be saved. */
+  const save = useCallback(
+    async (expense: Expense, previous?: Expense): Promise<boolean> => {
+      put(expense);
+      try {
+        put(await backend.saveExpense(expense));
+        return true;
+      } catch (error) {
+        setExpenses((now) => {
+          const next = new Map(now);
+          if (previous) next.set(previous.id, previous);
+          else next.delete(expense.id);
+          return next;
+        });
+        failed(error);
+        return false;
+      }
+    },
+    [backend, failed, put],
+  );
+
+  const rate = state.settings?.ownRate ?? state.rate?.rate ?? null;
+
+  const add = useCallback(
+    async (details: NewExpense): Promise<Expense | null> => {
+      if (rate === null) {
+        say("There is no exchange rate yet. Set your own in Settings, then try again.");
+        return null;
+      }
+      const expense: Expense = { ...details, id: crypto.randomUUID(), rate, updatedAt: stamp(), deleted: false };
+      return (await save(expense)) ? expense : null;
+    },
+    [rate, save, say],
+  );
+
+  const change = useCallback(
+    (previous: Expense, details: Partial<Expense>) =>
+      save({ ...previous, ...details, updatedAt: stamp(previous.updatedAt) }, previous),
+    [save],
+  );
+
+  const remove = useCallback(
+    async (expense: Expense, text = "Deleted") => {
+      const gone = { ...expense, deleted: true, updatedAt: stamp(expense.updatedAt) };
+      if (await save(gone, expense)) {
+        say(text, [
+          { label: "Undo", run: () => void save({ ...expense, updatedAt: stamp(gone.updatedAt) }, gone) },
+        ]);
+      }
+    },
+    [save, say],
+  );
+
+  const saveSettings = useCallback(
+    async (settings: Settings): Promise<boolean> => {
+      const before = state.settings;
+      setState((now) => ({ ...now, settings }));
+      if (!backend.fixedToday) setToday(todayIn(settings.timeZone));
+      try {
+        await backend.saveSettings(settings);
+        return true;
+      } catch (error) {
+        setState((now) => ({ ...now, settings: before }));
+        failed(error);
+        return false;
+      }
+    },
+    [backend, failed, state.settings],
+  );
+
+  const remember = useCallback(
+    async (word: string, category: Category) => {
+      setState((now) => ({ ...now, rules: { ...now.rules, [word]: category } }));
+      await backend.saveRule(word, category).catch(failed);
+    },
+    [backend, failed],
+  );
+
+  /** Sends many changes in small groups, then loads everything again. */
+  const saveMany = useCallback(
+    async ({ expenses: list, subscriptions, rules }: Batch) => {
+      const longest = Math.max(list.length, subscriptions.length, rules.length);
+      for (let i = 0; i < longest; i += BATCH_SIZE) {
+        const group = <T,>(items: T[]) => items.slice(i, i + BATCH_SIZE);
+        await backend.saveBatch({
+          expenses: group(list),
+          subscriptions: group(subscriptions),
+          rules: group(rules),
+        });
+      }
+      await refresh();
+    },
+    [backend, refresh],
+  );
+
+  const signOut = useCallback(async () => {
+    try {
+      await backend.signOut();
+      onSignedOut();
+    } catch (error) {
+      failed(error);
+    }
+  }, [backend, failed, onSignedOut]);
+
+  const live = useMemo(
+    () =>
+      [...expenses.values()]
+        .filter((e) => !e.deleted)
+        .sort((a, b) => b.spentOn.localeCompare(a.spentOn) || b.updatedAt - a.updatedAt),
+    [expenses],
+  );
+
+  return {
+    backend,
+    isDemo: backend.fixedToday !== null,
+    settings: state.settings,
+    marketRate: state.rate,
+    rate,
+    rules: state.rules,
+    subscriptions: state.subscriptions,
+    expenses: live,
+    today,
+    hasMonth: (month: string) => months === "all" || months.has(month),
+    hasEverything: months === "all",
+    needMonth,
+    needEverything,
+    add,
+    change,
+    remove,
+    saveSettings,
+    remember,
+    saveMany,
+    signOut,
+    toast,
+    say,
+    hideToast,
+    failed,
+  };
+}
+
+export type Wallet = ReturnType<typeof useWalletState>;
+
+export const WalletContext = createContext<Wallet | null>(null);
+
+/** For screens shown after setup, when the settings are always there. */
+export function useWallet(): Wallet & { settings: Settings; rate: number } {
+  const wallet = useContext(WalletContext);
+  if (!wallet?.settings) throw new Error("This screen needs a wallet that has been set up.");
+  // The rate is only missing before the source has ever answered. Totals still need a number to show.
+  return { ...wallet, settings: wallet.settings, rate: wallet.rate ?? 25 };
+}

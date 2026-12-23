@@ -1,16 +1,116 @@
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
 @import "tailwindcss";
 
 @theme {
   --color-ink: #131016;
   --color-tile: #1d1921;
   --color-raised: #2a2430;
+  --color-line: #3a3341;
   --color-text: #f3eef5;
   --color-soft: #aea5b5;
+  --color-bar: #75697f;
   --color-marigold: #ffb938;
   --color-lilac: #cdbfe0;
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
 }
 
-body {
-  background: var(--color-ink);
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-text);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-marigold);
+    outline-offset: 2px;
+  }
+  /* Anything under 16px makes Safari zoom in when it is tapped. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+    min-width: 0;
+  }
+}
+
+@layer components {
+  select {
+    appearance: none;
+    padding-right: 2.25rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aea5b5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+    background-size: 1.25rem;
+    text-overflow: ellipsis;
+  }
+  .tile {
+    @apply rounded-3xl bg-tile p-5;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-xl border border-line bg-raised px-3.5 text-text placeholder:text-soft;
+  }
+  .btn,
+  .btn-main {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-raised px-4 font-semibold text-text disabled:opacity-50;
+  }
+  .btn-main {
+    @apply bg-marigold text-ink;
+  }
+  .btn-text {
+    @apply inline-flex min-h-11 items-center font-semibold text-text underline decoration-line underline-offset-4;
+  }
+  .columns {
+    font-variant-numeric: tabular-nums;
+  }
+  /* A narrow cut lets long rupee totals fit without shrinking. */
+  .figure {
+    font-stretch: 78%;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.015em;
+  }
+}
+
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 34rem;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 0.5rem);
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--color-tile);
   color: var(--color-text);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+dialog.sheet::backdrop {
+  background: rgb(8 6 10 / 0.7);
+}
+@media (min-width: 64rem) {
+  dialog.sheet {
+    margin: auto;
+    border-radius: 1.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] {
+    animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(2.5rem);
+    opacity: 0;
+  }
 }
