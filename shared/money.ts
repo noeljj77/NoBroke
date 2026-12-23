@@ -47,3 +47,11 @@ export function formatMoney({ amount, currency }: Money): string {
   const sign = amount < 0 ? "−" : "";
   return currency === "INR" ? `${sign}₹${digits}` : `${sign}AED\u00a0${digits}`;
 }
+
+/** The same amount in words, for VoiceOver. */
+export function spokenMoney({ amount, currency }: Money): string {
+  const size = Math.abs(amount);
+  const unit = currency === "INR" ? "rupees" : "dirhams";
+  const digits = size % 100 === 0 ? String(size / 100) : (size / 100).toFixed(2);
+  return `${amount < 0 ? "minus " : ""}${digits} ${unit}`;
+}

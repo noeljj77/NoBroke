@@ -17,6 +17,7 @@
     "db:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
     "hono": "5.0.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -26,8 +27,9 @@
     "@cloudflare/vite-plugin": "1.72.2",
     "@cloudflare/vitest-plugin": "1.11.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "22.20.8",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",

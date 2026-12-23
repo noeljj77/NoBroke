@@ -96,6 +96,18 @@ export async function listExpenses(db: D1Database, from: Day, to: Day): Promise<
   return results.map((row) => fromRow<Expense>(row, EXPENSE_COLUMNS));
 }
 
+/** Expenses with money owed back, and every payback for them. */
+export async function listOwing(db: D1Database): Promise<Expense[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM expenses WHERE deleted = 0 AND
+       (owed > 0 OR refund_of IN (SELECT id FROM expenses WHERE owed > 0 AND deleted = 0))
+       ORDER BY spent_on DESC, id`,
+    )
+    .all<Row>();
+  return results.map((row) => fromRow<Expense>(row, EXPENSE_COLUMNS));
+}
+
 export async function listSubscriptions(db: D1Database): Promise<Subscription[]> {
   const { results } = await db
     .prepare("SELECT * FROM subscriptions WHERE deleted = 0 ORDER BY next_renewal, name")
@@ -126,5 +138,4 @@ export const saveRule = (db: D1Database, word: string, category: Category) =>
     .prepare(
       "INSERT INTO category_rules (word, category) VALUES (?, ?) ON CONFLICT (word) DO UPDATE SET category = excluded.category",
     )
-    .bind(word, category)
-    .run();
+    .bind(word, category);

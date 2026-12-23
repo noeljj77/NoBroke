@@ -81,6 +81,8 @@ export const settingsSchema = z.strictObject({
   budget: z.strictObject({ amount, currency }).nullable(),
   ownRate: rate.nullable(),
   timeZone: z.enum(TIME_ZONES),
+  /** When he last saved a backup file. */
+  lastBackup: day.nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -88,6 +90,15 @@ export const ruleSchema = z.strictObject({
   word: z.string().trim().toLowerCase().min(1).max(40),
   category,
 });
+
+/** Many changes at once. Small enough to stay well inside the free plan's limits. */
+export const BATCH_SIZE = 50;
+export const batchSchema = z.strictObject({
+  expenses: z.array(expenseSchema).max(BATCH_SIZE),
+  subscriptions: z.array(subscriptionSchema).max(BATCH_SIZE),
+  rules: z.array(ruleSchema).max(BATCH_SIZE),
+});
+export type Batch = z.infer<typeof batchSchema>;
 
 export const rangeSchema = z
   .object({ from: day, to: day })
@@ -111,4 +122,6 @@ export interface AppState {
   subscriptions: Subscription[];
   /** This month and last month. Older ones come from /api/expenses. */
   expenses: Expense[];
+  /** Expenses a friend should pay back, from any month, with what has come back so far. */
+  owing: Expense[];
 }

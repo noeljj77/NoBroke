@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, formatMoney, toMinor } from "../../shared/money.ts";
+import { convert, formatMoney, spokenMoney, toMinor } from "../../shared/money.ts";
 
 describe("toMinor", () => {
   it.each([
@@ -40,4 +40,9 @@ describe("formatMoney", () => {
     [-1205, "AED", "−AED\u00a012.05"],
     [0, "INR", "₹0"],
   ] as const)("%i %s", (amount, currency, text) => expect(formatMoney({ amount, currency })).toBe(text));
+});
+
+it("says amounts in words", () => {
+  expect(spokenMoney({ amount: 4500, currency: "AED" })).toBe("45 dirhams");
+  expect(spokenMoney({ amount: -25050, currency: "INR" })).toBe("minus 250.50 rupees");
 });

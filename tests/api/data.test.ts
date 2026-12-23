@@ -65,7 +65,7 @@ describe("expenses", () => {
   it("rejects broken JSON, other content types and oversized bodies", async () => {
     expect((await call("PUT", "/expenses", { cookie, body: "{" })).status).toBe(400);
     expect((await call("PUT", "/expenses", { cookie, body: expense(), type: "text/plain" })).status).toBe(415);
-    expect((await put("/expenses", { note: "x".repeat(70_000) })).status).toBe(413);
+    expect((await put("/expenses", { note: "x".repeat(300_000) })).status).toBe(413);
   });
 
   it("treats SQL in a note as plain text", async () => {
@@ -79,6 +79,40 @@ describe("expenses", () => {
     expect(await range("2026-05-01", "2026-05-31")).toHaveLength(1);
     expect(await range("2026-06-01", "2026-06-30")).toHaveLength(0);
     expect((await call("GET", "/expenses?from=2027-02-01&to=2027-01-01", { cookie })).status).toBe(400);
+  });
+});
+
+describe("money owed and backups", () => {
+  it("finds money owed from any month, with its paybacks", async () => {
+    const old = expense({ spentOn: "2026-05-05", owed: 900, owedBy: "Asha" });
+    const back = expense({ id: "payback-0001", kind: "payback", amount: 400, refundOf: old.id });
+    await put("/expenses", old);
+    await put("/expenses", back);
+    await put("/expenses", expense({ id: "expense-0002" }));
+    expect((await state()).owing.map((e) => e.id)).toEqual([back.id, old.id]);
+  });
+
+  it("gives everything back in one backup, and takes it in again", async () => {
+    await put("/settings", settings());
+    const old = expense({ spentOn: "2020-01-01" });
+    const rules = [{ word: "mess", category: "Bills" }];
+    const batch = { expenses: [old], subscriptions: [subscription({ nextRenewal: "2027-12-31" })], rules };
+    expect((await call("POST", "/batch", { cookie, body: batch })).status).toBe(200);
+    const backup = await (await call("GET", "/backup", { cookie })).json();
+    expect(backup).toEqual({
+      app: "nobroke",
+      version: 1,
+      settings: settings(),
+      rules: { mess: "Bills" },
+      subscriptions: batch.subscriptions,
+      expenses: [old],
+    });
+  });
+
+  it("saves none of a batch if one item is wrong", async () => {
+    const batch = { expenses: [expense(), expense({ id: "expense-0002", amount: 0 })], subscriptions: [], rules: [] };
+    expect((await call("POST", "/batch", { cookie, body: batch })).status).toBe(400);
+    expect((await state()).expenses).toEqual([]);
   });
 });
 

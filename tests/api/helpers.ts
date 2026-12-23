@@ -96,5 +96,6 @@ export const settings = (change: Partial<Settings> = {}): Settings => ({
   budget: { amount: 3000000, currency: "INR" },
   ownRate: null,
   timeZone: "Asia/Dubai",
+  lastBackup: null,
   ...change,
 });

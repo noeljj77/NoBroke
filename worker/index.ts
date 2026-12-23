@@ -4,9 +4,11 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { z } from "zod";
+import type { Backup } from "../shared/backup.ts";
 import { addMonths, monthEnd, monthStart, todayIn } from "../shared/dates.ts";
 import {
   type AppState,
+  batchSchema,
   expenseSchema,
   rangeSchema,
   ruleSchema,
@@ -32,6 +34,7 @@ import {
   getSettings,
   getSubscription,
   listExpenses,
+  listOwing,
   listSubscriptions,
   saveExpense,
   saveRule,
@@ -78,7 +81,7 @@ app.use(async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
 });
-app.use(bodyLimit({ maxSize: 64 * 1024 }));
+app.use(bodyLimit({ maxSize: 256 * 1024 }));
 app.use(async (c, next) => {
   if ((c.env.APP_PASSCODE ?? "").length < MIN_PASSCODE) {
     throw fail(503, `Set APP_PASSCODE to at least ${MIN_PASSCODE} characters, then try again.`);
@@ -133,12 +136,13 @@ async function catchUp(c: Context<App>) {
 
 app.get("/state", async (c) => {
   const { settings, today, rate } = await catchUp(c);
-  const [rules, subscriptions, expenses] = await Promise.all([
+  const [rules, subscriptions, expenses, owing] = await Promise.all([
     getRules(c.env.DB),
     listSubscriptions(c.env.DB),
     listExpenses(c.env.DB, addMonths(monthStart(today), -1), monthEnd(today)),
+    listOwing(c.env.DB),
   ]);
-  return c.json({ settings, today, rate, rules, subscriptions, expenses } satisfies AppState);
+  return c.json({ settings, today, rate, rules, subscriptions, expenses, owing } satisfies AppState);
 });
 
 app.get("/expenses", async (c) => {
@@ -174,8 +178,29 @@ app.put("/settings", async (c) => {
 
 app.put("/rules", async (c) => {
   const { word, category } = await body(c, ruleSchema);
-  await saveRule(c.env.DB, word, category);
+  await saveRule(c.env.DB, word, category).run();
   return c.json({ word, category });
+});
+
+app.get("/backup", async (c) => {
+  const [settings, rules, subscriptions, expenses] = await Promise.all([
+    getSettings(c.env.DB),
+    getRules(c.env.DB),
+    listSubscriptions(c.env.DB),
+    listExpenses(c.env.DB, "2000-01-01", "9999-12-31"),
+  ]);
+  return c.json({ app: "nobroke", version: 1, settings, rules, subscriptions, expenses } satisfies Backup);
+});
+
+app.post("/batch", async (c) => {
+  const { expenses, subscriptions, rules } = await body(c, batchSchema);
+  const changes = [
+    ...expenses.map((expense) => saveExpense(c.env.DB, expense)),
+    ...subscriptions.map((subscription) => saveSubscription(c.env.DB, subscription)),
+    ...rules.map(({ word, category }) => saveRule(c.env.DB, word, category)),
+  ];
+  if (changes.length > 0) await c.env.DB.batch(changes);
+  return c.json({ ok: true });
 });
 
 app.notFound((c) => c.json({ error: "There is nothing at this address." }, 404));

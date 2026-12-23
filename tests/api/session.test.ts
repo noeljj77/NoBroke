@@ -21,9 +21,11 @@ describe("sign-in", () => {
     ["PUT", "/subscriptions"],
     ["PUT", "/settings"],
     ["PUT", "/rules"],
+    ["GET", "/backup"],
+    ["POST", "/batch"],
     ["GET", "/nothing-here"],
   ])("refuses %s %s when signed out", async (method, path) => {
-    const response = await call(method, path, method === "PUT" ? { body: {} } : {});
+    const response = await call(method, path, method !== "GET" ? { body: {} } : {});
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
