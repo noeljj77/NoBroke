@@ -32,6 +32,12 @@
     cursor: pointer;
     touch-action: manipulation;
   }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
   :focus-visible {
     outline: 2px solid var(--color-marigold);
     outline-offset: 2px;
@@ -69,7 +75,7 @@
     @apply bg-marigold text-ink;
   }
   .btn-text {
-    @apply inline-flex min-h-11 items-center font-semibold text-text underline decoration-line underline-offset-4;
+    @apply inline-flex min-h-11 min-w-11 items-center font-semibold text-text underline decoration-line underline-offset-4;
   }
   .columns {
     font-variant-numeric: tabular-nums;

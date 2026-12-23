@@ -49,6 +49,25 @@ export function SignIn({ onSignedIn, onDemo }: { onSignedIn: () => void; onDemo:
   );
 }
 
+/** Shown once, right after setup. */
+export function ImportOffer({ onImport, onSkip }: { onImport: () => void; onSkip: () => void }) {
+  return (
+    <main className={page}>
+      <h1 className="text-3xl font-bold leading-tight">Want to start with your past spending?</h1>
+      <p className="text-soft">Choose a bank statement and NoBroke asks what each payment was, so you don&apos;t have to type them in. The file is read on this device and never uploaded.</p>
+      <div className="grid gap-3">
+        <button type="button" className="btn-main min-h-12" onClick={onImport}>
+          Import a statement
+        </button>
+        <button type="button" className="btn min-h-12" onClick={onSkip}>
+          Start empty
+        </button>
+      </div>
+      <p className="text-sm text-soft">You can also do this later in Settings.</p>
+    </main>
+  );
+}
+
 export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings: Settings) => Promise<boolean> }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");

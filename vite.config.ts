@@ -18,7 +18,8 @@ function serviceWorker(): Plugin {
         const source = readFileSync("src/sw.js", "utf8");
         const hash = createHash("sha256").update(source);
         // Vietnamese letters ship with the font, but the app never shows them.
-        const built = Object.values(bundle).filter((file) => !/vietnamese|\.map$/.test(file.fileName));
+        // The PDF reader is large and rarely needed, so it is fetched only when a PDF is chosen.
+        const built = Object.values(bundle).filter((file) => !/vietnamese|\/pdf[.-]|\.map$/.test(file.fileName));
         const files = ["/"];
         for (const file of built.sort((a, b) => a.fileName.localeCompare(b.fileName))) {
           hash.update(file.type === "chunk" ? file.code : file.source);

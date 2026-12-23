@@ -33,6 +33,10 @@ test("set up, then add, correct, edit, delete and undo", async ({ page }) => {
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByLabel("Monthly budget in rupees").fill("310000");
     await page.getByRole("button", { name: "Finish" }).click();
+    await expect(page.getByRole("heading", { name: "Want to start with your past spending?" })).toBeVisible();
+    await page.getByRole("button", { name: "Import a statement" }).click();
+    await expect(page.getByRole("dialog", { name: "Import a statement" }).getByText("Choose a file")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("heading", { name: "Safe to spend today" })).toBeVisible();
   });
 

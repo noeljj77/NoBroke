@@ -14,11 +14,12 @@ What works so far:
 - Track subscriptions, bills and free trials, with each charge logged on its day and trials flagged before they end
 - See any month as a story, and share a card that hides the amounts
 - Get a reminder at 9am, 2 days before a charge, a trial ending or a cancel by date
+- Import a bank statement as CSV or PDF, and answer what each shop was once instead of typing months of expenses
 - Try it all with sample data from the sign-in screen
 
 ## Run it locally
 
-You need Node 22.12 or newer.
+You need Node 22.13 or newer.
 
 ```
 npm install

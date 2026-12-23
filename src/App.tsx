@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { monthOf } from "../shared/dates.ts";
 import { stillToCharge } from "../shared/renewals.ts";
-import type { AppState, Expense, Subscription } from "../shared/schemas.ts";
+import type { AppState, Expense, Settings, Subscription } from "../shared/schemas.ts";
 import { safeToSpend } from "../shared/stats.ts";
 import { ApiError, type Backend } from "./data/api.ts";
 import { createDemo } from "./data/demo.ts";
@@ -11,10 +11,11 @@ import { createSynced } from "./data/synced.ts";
 import { useWallet, useWalletState, WalletContext } from "./data/wallet.ts";
 import { Expenses } from "./screens/Expenses.tsx";
 import { Home } from "./screens/Home.tsx";
+import { ImportStatement } from "./screens/ImportStatement.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { Subscriptions } from "./screens/Subscriptions.tsx";
 import { WrappedStory } from "./screens/WrappedStory.tsx";
-import { Setup, SignIn } from "./screens/Welcome.tsx";
+import { ImportOffer, Setup, SignIn } from "./screens/Welcome.tsx";
 import { Icon } from "./ui/bits.tsx";
 import { type Draft, ExpenseSheet } from "./ui/ExpenseSheet.tsx";
 import { QuickAdd } from "./ui/QuickAdd.tsx";
@@ -75,9 +76,22 @@ export function App() {
 
 function Wallet({ backend, first, onSignedOut }: { backend: Backend; first: AppState; onSignedOut: () => void }) {
   const wallet = useWalletState(backend, first, onSignedOut);
+  /** Set once setup ends, so the offer to import comes right after it and never again. */
+  const [start, setStart] = useState<"offer" | "import" | null>(null);
+  const finish = async (settings: Settings) => {
+    const saved = await wallet.saveSettings(settings);
+    if (saved) setStart("offer");
+    return saved;
+  };
   return (
     <WalletContext value={wallet}>
-      {wallet.settings ? <Main /> : <Setup rate={wallet.rate} onDone={wallet.saveSettings} />}
+      {!wallet.settings ? (
+        <Setup rate={wallet.rate} onDone={finish} />
+      ) : start === "offer" ? (
+        <ImportOffer onImport={() => setStart("import")} onSkip={() => setStart(null)} />
+      ) : (
+        <Main startImport={start === "import"} />
+      )}
       <ToastBar toast={wallet.toast} onHide={wallet.hideToast} raised={wallet.settings !== null} />
     </WalletContext>
   );
@@ -95,12 +109,13 @@ type Tab = (typeof TABS)[number][0];
 const LINK = /^#subscription=([\w-]+)$/;
 const readTab = (): Tab => (LINK.test(location.hash) ? "subscriptions" : (TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "home"));
 
-function Main() {
+function Main({ startImport }: { startImport: boolean }) {
   const wallet = useWallet();
   const { settings, expenses, subscriptions, today, rate } = wallet;
   const [tab, setTab] = useState<Tab>(readTab);
   const [sheet, setSheet] = useState<{ key: number; editing?: Expense; start?: Draft } | null>(null);
   const [regular, setRegular] = useState<{ key: number; editing?: Subscription } | null>(null);
+  const [importing, setImporting] = useState(startImport);
   const [story, setStory] = useState<string | null>(null);
   const typing = useKeyboardSpace();
   const update = useUpdate();
@@ -194,7 +209,7 @@ function Main() {
           {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onWrapped={setStory} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
           {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} />}
           {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}
-          {tab === "settings" && <SettingsScreen />}
+          {tab === "settings" && <SettingsScreen onImport={() => setImporting(true)} />}
         </main>
         {tab !== "settings" && (
           <div
@@ -221,6 +236,7 @@ function Main() {
           onOpen={start}
         />
       )}
+      {importing && <ImportStatement onClose={() => setImporting(false)} />}
       {story && <WrappedStory month={story} onClose={() => setStory(null)} />}
       {regular && <SubscriptionSheet key={regular.key} {...(regular.editing && { editing: regular.editing })} onClose={() => setRegular(null)} />}
     </div>

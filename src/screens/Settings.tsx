@@ -54,7 +54,7 @@ function SavedField(props: {
   );
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ onImport }: { onImport: () => void }) {
   const wallet = useWallet();
   const { settings, marketRate, rate } = wallet;
   const [sheet, setSheet] = useState<"backup" | "reprice" | "leave" | null>(null);
@@ -153,6 +153,13 @@ export function SettingsScreen() {
 
       {!wallet.isDemo && <Reminders />}
       {!wallet.isDemo && <CaptureSetup />}
+
+      <Group title="Bank statement">
+        <p className="text-soft">Bring in past payments from a CSV or PDF, instead of typing them. NoBroke asks what each one was.</p>
+        <button type="button" className="btn justify-self-start" onClick={onImport}>
+          Import a statement
+        </button>
+      </Group>
 
       <Group title="Your data">
         <p className="text-soft">{settings.lastBackup ? `Last backup: ${plainDay(settings.lastBackup)}.` : "You haven't saved a backup yet."}</p>
