@@ -3,6 +3,11 @@
   "name": "nobroke",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // Keeps errors for a few days, so problems can be looked into.
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // Old versions should not stay reachable at addresses of their own.
+  "preview_urls": false,
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
@@ -11,8 +16,8 @@
     {
       "binding": "DB",
       "database_name": "nobroke",
-      // Placeholder. The real ID is filled in when the database is created.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Only an address, not a password. Change it to your own when you run a copy.
+      "database_id": "2502921f-af2c-487f-b13e-820f2aa0d253",
       "migrations_dir": "migrations"
     }
   ],
