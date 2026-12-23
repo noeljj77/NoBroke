@@ -8,8 +8,8 @@ const bankLine = (back: number, ref: string, name: string, amount: string, kind 
 
 /** Made up, in the shape a bank might use. `tag` keeps each test's payments apart, because they share one database. */
 const NUMBERS: Record<string, string> = { Amber: "4101", Birch: "4202", Cedar: "4303", Delta: "4404" };
-/** Each test has its own week too, or the same amount on the same day would look like one payment. */
-const weekOf = (tag: string) => 60 + Object.keys(NUMBERS).indexOf(tag) * 7;
+/** Each test has its own week too, or the same amount on the same day would look like one payment. A bank text can be 60 days old at most. */
+const weekOf = (tag: string) => 30 + Object.keys(NUMBERS).indexOf(tag) * 7;
 const statement = (tag: string) => `Name :- SAMPLE PERSON,,,,,,
 Account No :- 000111222333,,,,,,
 Tran Date,CHQNO,PARTICULARS,DR,CR,BAL,SOL
@@ -147,6 +147,7 @@ test("a payment that also came as a text is only counted once", async ({ page })
   await sheet(page).getByRole("button", { name: "Add 4" }).click();
   await expect(page.getByText("Added 4 expenses")).toBeVisible();
   await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { name: "Safe to spend today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Own Account Cedar" })).toHaveCount(0);
   await page.request.delete("/api/capture-key");
 });

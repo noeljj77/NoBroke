@@ -77,6 +77,8 @@ test("a trial about to end stands out, and can be cancelled, undone and started 
 
   await open(page);
   await expect(row(page, "Trial example")).toContainText("Cancelled");
+  // The message about it can sit on top of the row until it goes.
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 10_000 });
   await row(page, "Trial example").click();
   await form(page).getByRole("button", { name: "Start again" }).click();
   await expect(form(page)).toHaveCount(0);
