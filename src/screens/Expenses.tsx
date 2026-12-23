@@ -8,7 +8,7 @@ import { Amount, IconButton } from "../ui/bits.tsx";
 import { ExpenseRow } from "../ui/ExpenseRow.tsx";
 import { inMonth, monthName, plainDay, shortDay } from "../ui/text.ts";
 
-export function Expenses({ onOpen }: { onOpen: (expense: Expense) => void }) {
+export function Expenses({ onOpen, onWrapped }: { onOpen: (expense: Expense) => void; onWrapped: (month: string) => void }) {
   const wallet = useWallet();
   const { today, settings, needMonth, needEverything, hasEverything, failed } = wallet;
   const [month, setMonth] = useState(monthOf(today));
@@ -64,9 +64,16 @@ export function Expenses({ onOpen }: { onOpen: (expense: Expense) => void }) {
         </p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
           <p className="text-soft">
             <Amount amount={total} currency={settings.home} className="font-semibold text-text" /> across {list.length} {list.length === 1 ? "entry" : "entries"}
           </p>
+          {!searching && category === "" && (
+            <button type="button" className="btn-text" onClick={() => onWrapped(month)}>
+              See it Wrapped
+            </button>
+          )}
+          </div>
           {days.map((day) => (
             <section key={day} className="tile py-3!">
               <div className="flex justify-between gap-4 pt-1 text-sm text-soft">

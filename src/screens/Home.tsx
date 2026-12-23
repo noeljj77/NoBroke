@@ -1,5 +1,5 @@
 import { type PointerEvent, useState } from "react";
-import { addDays, daysBetween, monthEnd, monthOf, monthStart, parts } from "../../shared/dates.ts";
+import { addDays, addMonths, daysBetween, monthEnd, monthOf, monthStart, parts } from "../../shared/dates.ts";
 import { type Currency, formatMoney, spokenMoney } from "../../shared/money.ts";
 import { yearlyCost } from "../../shared/renewals.ts";
 import type { Expense, Subscription } from "../../shared/schemas.ts";
@@ -11,14 +11,15 @@ import type { Draft } from "../ui/ExpenseSheet.tsx";
 import { InstallGuide } from "../ui/InstallGuide.tsx";
 import { Review } from "../ui/Review.tsx";
 import { Decisions, SubscriptionRow } from "./Subscriptions.tsx";
-import { inMonth, longDay, placeName, shortDay, zoneOf } from "../ui/text.ts";
+import { inMonth, justMonth, longDay, placeName, shortDay, zoneOf } from "../ui/text.ts";
 
 const heading = "text-sm font-semibold text-soft";
 
-export function Home({ safe, onForm, onOpen, onSubscription, onSettings, onExpenses }: {
+export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettings, onExpenses }: {
   safe: SafeToSpend;
   onForm: (draft: Draft) => void;
   onOpen: (expense: Expense) => void;
+  onWrapped: (month: string) => void;
   onSubscription: (subscription: Subscription) => void;
   onSettings: () => void;
   onExpenses: () => void;
@@ -27,6 +28,7 @@ export function Home({ safe, onForm, onOpen, onSubscription, onSettings, onExpen
   const { settings, today, rate, expenses, subscriptions } = wallet;
   const { home } = settings;
   const month = expenses.filter(inMonth(monthOf(today)));
+  const lastMonth = monthOf(addMonths(monthStart(today), -1));
   const other: Currency = settings.spending === "AED" ? "INR" : "AED";
   const upcoming = subscriptions.filter((s) => !s.cancelledOn).slice(0, 3);
   const debts = expenses
@@ -135,6 +137,23 @@ export function Home({ safe, onForm, onOpen, onSubscription, onSettings, onExpen
           </>
         )}
       </section>
+
+      {expenses.length > 0 && (
+        <section className="tile order-8 col-span-full">
+          <h2 className="figure text-4xl">Wrapped</h2>
+          <p className="mt-2 text-soft">Your month as a story, with a card you can share.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[lastMonth, monthOf(today)]
+              .filter((m) => expenses.some(inMonth(m)))
+              .map((m) => (
+                <button key={m} type="button" className="btn" onClick={() => onWrapped(m)}>
+                  {justMonth(`${m}-01`)}
+                  {m === monthOf(today) && " so far"}
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
 
       {needsBackup && (
         <section className="tile order-7 col-span-full flex flex-wrap items-center justify-between gap-3">

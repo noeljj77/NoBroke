@@ -12,6 +12,7 @@ import { Expenses } from "./screens/Expenses.tsx";
 import { Home } from "./screens/Home.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { Subscriptions } from "./screens/Subscriptions.tsx";
+import { WrappedStory } from "./screens/WrappedStory.tsx";
 import { Setup, SignIn } from "./screens/Welcome.tsx";
 import { Icon } from "./ui/bits.tsx";
 import { type Draft, ExpenseSheet } from "./ui/ExpenseSheet.tsx";
@@ -97,6 +98,7 @@ function Main() {
   const [tab, setTab] = useState<Tab>(readTab);
   const [sheet, setSheet] = useState<{ key: number; editing?: Expense; start?: Draft } | null>(null);
   const [regular, setRegular] = useState<{ key: number; editing?: Subscription } | null>(null);
+  const [story, setStory] = useState<string | null>(null);
   const typing = useKeyboardSpace();
   const update = useUpdate();
 
@@ -165,8 +167,8 @@ function Main() {
             </p>
           )}
           {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
-          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
-          {tab === "expenses" && <Expenses onOpen={edit} />}
+          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onWrapped={setStory} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
+          {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} />}
           {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}
           {tab === "settings" && <SettingsScreen />}
         </main>
@@ -195,6 +197,7 @@ function Main() {
           onOpen={start}
         />
       )}
+      {story && <WrappedStory month={story} onClose={() => setStory(null)} />}
       {regular && <SubscriptionSheet key={regular.key} {...(regular.editing && { editing: regular.editing })} onClose={() => setRegular(null)} />}
     </div>
   );

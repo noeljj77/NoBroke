@@ -8,6 +8,7 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 export const longDay = format({ weekday: "long", day: "numeric", month: "long" });
 export const shortDay = format({ weekday: "short", day: "numeric", month: "short" });
 export const plainDay = format({ day: "numeric", month: "short", year: "numeric" });
+export const justMonth = format({ month: "long" });
 export const monthName = format({ month: "long", year: "numeric" });
 
 export const PLACES = [
