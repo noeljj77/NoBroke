@@ -100,25 +100,20 @@ const B = ({ children }: { children: ReactNode }) => <strong className="font-sem
 
 function Guide({ keyText, onClose }: { keyText: string; onClose: () => void }) {
   const [which, setWhich] = useState<"upi" | "wallet">("upi");
-  const send = (
-    <>
-      Add the action <B>Get Contents of URL</B>. Paste the address, open its options, and set the method to <B>POST</B>.
-    </>
-  );
-  const header = (
-    <>
-      Under <B>Headers</B>, add one named <B>Authorization</B> and paste the key as its value.
-    </>
-  );
   const show = (
     <>
-      Add <B>Show Notification</B> with <B>Contents of URL</B> as its text, so you see what arrived. Then tap <B>Done</B>.
+      Add <B>Show Notification</B> and set its text to <B>Contents of URL</B>, so you see what arrived.
+    </>
+  );
+  const allow = (
+    <>
+      Tap the play button once and allow what your iPhone asks. It should say NoBroke could not read this payment. That&apos;s right, because there isn&apos;t one yet.
     </>
   );
   return (
     <Sheet title="Set up your iPhone" onClose={onClose}>
       <div className="grid gap-5">
-        <p>Copy these into the Shortcuts app. The key is only shown now, so finish both shortcuts before you close this.</p>
+        <p>Copy these into the Shortcuts app. The key is only shown now, so paste it before you close this.</p>
         <div className="grid gap-2">
           <Copy label="Address" text={`${location.origin}/api/capture`} />
           <Copy label="Key" text={`Bearer ${keyText}`} secret />
@@ -140,34 +135,44 @@ function Guide({ keyText, onClose }: { keyText: string; onClose: () => void }) {
                 In Shortcuts, open <B>Automation</B>, tap <B>+</B> and choose <B>Message</B>.
               </>,
               <>
-                Set <B>Message Contains</B> to <B>debited</B>. Choose <B>Run Immediately</B>, then start a new blank automation.
+                Set it to run when the message contains <B>debited</B>. If you see <B>Run Immediately</B>, choose it.
               </>,
-              send,
-              header,
               <>
-                Set the request body to <B>JSON</B>. Add a text field named <B>text</B>, and set it to the <B>Shortcut Input</B> variable.
+                Add <B>Get Contents of URL</B> and paste the address. Tap its arrow and change the method to <B>POST</B>.
+              </>,
+              <>
+                Under <B>Headers</B>, add one. Type <B>Authorization</B> on the left and paste the key on the right.
+              </>,
+              <>
+                Set the request body to <B>JSON</B> and add a text field. Type <B>text</B> on the left. On the right, pick <B>Shortcut Input</B> above the keyboard.
               </>,
               show,
+              allow,
+              <>
+                To test it, ask someone to text you <B>INR 1.00 debited</B>. It should turn up on Home, where you can tap Not spending.
+              </>,
             ]}
           </Steps>
         ) : (
           <Steps>
             {[
               <>
-                In Shortcuts, open <B>Automation</B>, tap <B>+</B> and choose <B>Notification</B>.
+                Set up UPI texts first. Then press and hold that shortcut, tap <B>Duplicate</B> and rename the copy. The address and key come with it.
               </>,
               <>
-                Choose <B>Wallet</B> as the app and <B>Run Immediately</B>, then start a new blank automation.
+                In the copy, remove <B>When I receive a message</B>. Search for <B>notification</B>, add <B>When I receive a notification</B> and choose <B>Wallet</B>.
               </>,
-              send,
-              header,
+              <>Drag it above Get Contents of URL if it isn&apos;t there already.</>,
               <>
-                Set the request body to <B>JSON</B>. Add a text field named <B>shop</B>, set to <B>Shortcut Input</B>. Tap the variable and pick <B>Subtitle</B>.
+                In the request body, remove <B>text</B> and add a text field named <B>shop</B>. Pick <B>Shortcut Input</B> for it, then tap that blue label and choose <B>Subtitle</B>.
               </>,
               <>
-                Add another text field named <B>amount</B>, set to <B>Shortcut Input</B> with <B>Body</B> picked.
+                Add another named <B>amount</B> in the same way, and choose <B>Body</B>.
               </>,
-              show,
+              allow,
+              <>
+                In iPhone Settings, check that notifications are on for <B>Wallet</B>. Without one, there is nothing to read.
+              </>,
             ]}
           </Steps>
         )}
