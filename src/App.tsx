@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { monthOf } from "../shared/dates.ts";
 import { stillToCharge } from "../shared/renewals.ts";
 import type { AppState, Expense, Subscription } from "../shared/schemas.ts";
@@ -6,6 +6,7 @@ import { safeToSpend } from "../shared/stats.ts";
 import { ApiError, type Backend } from "./data/api.ts";
 import { createDemo } from "./data/demo.ts";
 import { useUpdate } from "./data/install.ts";
+import { renewReminders } from "./data/reminders.ts";
 import { createSynced } from "./data/synced.ts";
 import { useWallet, useWalletState, WalletContext } from "./data/wallet.ts";
 import { Expenses } from "./screens/Expenses.tsx";
@@ -90,7 +91,9 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-const readTab = (): Tab => TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "home";
+/** A reminder opens #subscription=<id>, which is the Subscriptions tab with that one open. */
+const LINK = /^#subscription=([\w-]+)$/;
+const readTab = (): Tab => (LINK.test(location.hash) ? "subscriptions" : (TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "home"));
 
 function Main() {
   const wallet = useWallet();
@@ -102,14 +105,35 @@ function Main() {
   const typing = useKeyboardSpace();
   const update = useUpdate();
 
+  const listed = useRef(subscriptions);
+  useEffect(() => {
+    listed.current = subscriptions;
+  }, [subscriptions]);
   useEffect(() => {
     const onHash = () => {
       setTab(readTab());
       window.scrollTo(0, 0);
+      const wanted = LINK.exec(location.hash)?.[1];
+      if (!wanted) return;
+      // So that going back, or opening the app again, does not open it a second time.
+      history.replaceState(null, "", "#subscriptions");
+      const editing = listed.current.find((s) => s.id === wanted);
+      if (editing) setRegular({ key: Date.now(), editing });
+    };
+    onHash();
+    const onMessage = (event: MessageEvent) => {
+      const open = (event.data as { open?: unknown } | null)?.open;
+      if (typeof open === "string") location.hash = open;
     };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
   }, []);
+  const { backend } = wallet;
+  useEffect(() => void (wallet.isDemo || renewReminders(backend).catch(() => undefined)), [backend, wallet.isDemo]);
   const go = (next: Tab) => {
     location.hash = next;
   };

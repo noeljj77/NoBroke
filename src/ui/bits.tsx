@@ -74,11 +74,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export function Switch(props: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Switch(props: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 has-disabled:cursor-default has-disabled:opacity-50">
       <span>{props.label}</span>
-      <input type="checkbox" role="switch" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} className="peer sr-only" />
+      <input type="checkbox" role="switch" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} className="peer sr-only" />
       <span className="relative h-7 w-12 shrink-0 rounded-full bg-line after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-text after:transition-transform after:duration-150 after:motion-reduce:transition-none peer-checked:bg-marigold peer-checked:after:translate-x-5 peer-checked:after:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marigold" />
     </label>
   );

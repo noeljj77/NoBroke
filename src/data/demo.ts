@@ -220,6 +220,7 @@ export function createDemo(): Backend {
     },
     // Settings hides this in the demo, since there is nowhere to send anything.
     captureKey: { status: async () => null, create: async () => "", remove: async () => undefined },
+    push: { key: async () => "", save: async () => undefined, remove: async () => undefined, test: async () => false },
     signOut: async () => undefined,
   };
 }

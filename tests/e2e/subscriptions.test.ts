@@ -107,6 +107,17 @@ test("one added and changed offline syncs, and can be deleted", async ({ page, c
   await expect(row(page, "Offline example")).toHaveCount(0);
 });
 
+test("on an iPhone, reminders ask for the Home Screen first", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15" });
+    Reflect.deleteProperty(window, "PushManager");
+  });
+  await page.reload();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByText("Add NoBroke to your Home Screen and open it from there.")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Remind me before charges" })).toHaveCount(0);
+});
+
 test("a press still counts when syncing finishes under it", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((done) => (release = done));

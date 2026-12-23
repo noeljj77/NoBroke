@@ -115,6 +115,23 @@ export const captureInputSchema = z.object({
 
 export const ignoreSchema = z.strictObject({ id: z.string().regex(/^cap-[a-f0-9-]{32,36}$/), ignored: z.boolean() });
 
+/** Only the real push services, so the server can never be pointed at another address. */
+const PUSH_HOSTS = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+const endpoint = z
+  .url({ protocol: /^https$/ })
+  .max(1000)
+  .refine((link) => {
+    const { hostname, port, username } = new URL(link);
+    return PUSH_HOSTS.test(hostname) && port === "" && username === "";
+  }, "That is not a push service.");
+export const pushDeviceSchema = z.strictObject({
+  endpoint,
+  p256dh: z.string().regex(/^B[\w-]{86}$/),
+  auth: z.string().regex(/^[\w-]{22}$/),
+});
+export type PushDevice = z.infer<typeof pushDeviceSchema>;
+export const pushEndpointSchema = z.strictObject({ endpoint });
+
 /** A payment waiting for him to say what it was. Its ID becomes the expense's ID, so it can only be added once. */
 export interface Capture {
   id: string;

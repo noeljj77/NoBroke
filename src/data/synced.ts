@@ -2,6 +2,7 @@ import type { Category } from "../../shared/categories.ts";
 import type { AppState, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { api, ApiError, type Backend, type SyncStatus } from "./api.ts";
 import { device } from "./device.ts";
+import { stopReminders } from "./reminders.ts";
 
 /** A change made on this device that the server has not confirmed yet. */
 type Change = { key: string; turn: number } & (
@@ -200,6 +201,8 @@ export function createSynced(): Backend {
     saveRule: (word, category) => save({ type: "rule", value: { word, category } }),
     ignoreCapture: (id, ignored) => save({ type: "ignore", value: { id, ignored } }),
     signOut: async () => {
+      // His spending should not keep appearing on a device he signed out of.
+      await stopReminders(api).catch(() => undefined);
       await api.signOut();
       recent.clear();
       await device.clear();

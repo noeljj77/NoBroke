@@ -13,9 +13,8 @@ What works so far:
 - Send UPI texts and Apple Pay payments from an iPhone shortcut, then review each one before it counts
 - Track subscriptions, bills and free trials, with each charge logged on its day and trials flagged before they end
 - See any month as a story, and share a card that hides the amounts
+- Get a reminder at 9am, 2 days before a charge, a trial ending or a cancel by date
 - Try it all with sample data from the sign-in screen
-
-Reminders come next.
 
 ## Run it locally
 

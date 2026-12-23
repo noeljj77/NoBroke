@@ -34,7 +34,7 @@ export async function signIn(): Promise<string> {
 
 export async function clearDatabase() {
   await env.DB.batch([
-    ...["expenses", "subscriptions", "settings", "category_rules", "market_rates", "login_failures", "captures", "capture_key"].map((table) =>
+    ...["expenses", "subscriptions", "settings", "category_rules", "market_rates", "login_failures", "captures", "capture_key", "push_devices", "push_key", "reminders_sent"].map((table) =>
       env.DB.prepare(`DELETE FROM ${table}`),
     ),
     env.DB.prepare("UPDATE rate_check SET at = 0"),

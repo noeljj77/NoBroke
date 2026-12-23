@@ -49,8 +49,8 @@ export function useUpdate(): (() => void) | null {
   return worker && (() => worker.postMessage("update"));
 }
 
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isInstalled = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const isInstalled = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 const DISMISSED = "nobroke-install-guide";
 export const needsInstallGuide = () => isApple() && !isInstalled() && localStorage.getItem(DISMISSED) === null;

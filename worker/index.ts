@@ -14,6 +14,8 @@ import {
   captureInputSchema,
   expenseSchema,
   ignoreSchema,
+  pushDeviceSchema,
+  pushEndpointSchema,
   rangeSchema,
   ruleSchema,
   settingsSchema,
@@ -31,7 +33,9 @@ import {
   removeKey,
   saveCapture,
 } from "./captures.ts";
+import { getPushKey, push, removeDevice, saveDevice } from "./push.ts";
 import { latestRate, refreshRate } from "./rates.ts";
+import { sendReminders } from "./reminders.ts";
 import { logDueCharges, removeChargesAfter } from "./renewals.ts";
 import {
   addressKey,
@@ -59,6 +63,8 @@ import {
 
 type App = { Bindings: Env };
 const COOKIE = "nobroke_session";
+/** 9am in each place, in UTC. These must match the timers in wrangler.jsonc. */
+const NINE_AM = { "Asia/Kolkata": "30 3 * * *", "Asia/Dubai": "0 5 * * *" } as const;
 
 const fail = (status: 400 | 401 | 415 | 429 | 503, message: string) => new HTTPException(status, { message });
 
@@ -264,6 +270,21 @@ app.delete("/capture-key", async (c) => {
   return c.json({ ok: true });
 });
 
+app.get("/push", async (c) => c.json({ publicKey: (await getPushKey(c.env.DB)).publicKey }));
+app.put("/push", async (c) => {
+  await saveDevice(c.env.DB, await body(c, pushDeviceSchema), new URL(c.req.url).origin, Date.now());
+  return c.json({ ok: true });
+});
+app.delete("/push", async (c) => {
+  await removeDevice(c.env.DB, (await body(c, pushEndpointSchema)).endpoint);
+  return c.json({ ok: true });
+});
+app.post("/push/test", async (c) => {
+  const { endpoint } = await body(c, pushEndpointSchema);
+  const notice = { title: "Reminders are working", body: "This is how NoBroke will tell you before a charge.", open: "subscriptions" };
+  return c.json({ sent: await push(c.env.DB, notice, Date.now(), endpoint) });
+});
+
 app.notFound((c) => c.json({ error: "There is nothing at this address." }, 404));
 
 app.onError((error, c) => {
@@ -276,8 +297,9 @@ app.onError((error, c) => {
 
 export default {
   fetch: app.fetch,
-  /** Runs once a day, so charges are logged even when the app is not opened. */
-  async scheduled(_event, env, context) {
-    await catchUp(env.DB, context);
+  /** Logs charges even when the app is not opened, and sends reminders at 9am where he is. */
+  async scheduled(event, env, context) {
+    const { settings, today, now } = await catchUp(env.DB, context);
+    if (settings && event.cron === NINE_AM[settings.timeZone]) await sendReminders(env.DB, today, now);
   },
 } satisfies ExportedHandler<Env>;

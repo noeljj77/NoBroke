@@ -9,7 +9,8 @@
   // Old versions should not stay reachable at addresses of their own.
   "preview_urls": false,
   // 20:05 UTC is just after midnight in the UAE and 1:35am in India, so both have reached the new day.
-  "triggers": { "crons": ["5 20 * * *"] },
+  // The other two are 9am in India and in the UAE, for reminders.
+  "triggers": { "crons": ["5 20 * * *", "30 3 * * *", "0 5 * * *"] },
   "assets": {
     "run_worker_first": ["/api/*"]
   },

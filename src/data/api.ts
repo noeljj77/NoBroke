@@ -1,7 +1,7 @@
 import type { Backup } from "../../shared/backup.ts";
 import type { Category } from "../../shared/categories.ts";
 import type { Day } from "../../shared/dates.ts";
-import type { AppState, Batch, Expense, Settings, Subscription } from "../../shared/schemas.ts";
+import type { AppState, Batch, Expense, PushDevice, Settings, Subscription } from "../../shared/schemas.ts";
 
 export interface CaptureStatus {
   createdAt: number;
@@ -41,6 +41,13 @@ export interface Backend {
     status(): Promise<CaptureStatus | null>;
     create(): Promise<string>;
     remove(): Promise<void>;
+  };
+  push: {
+    key(): Promise<string>;
+    save(device: PushDevice): Promise<void>;
+    remove(endpoint: string): Promise<void>;
+    /** False when the notification could not be sent. */
+    test(endpoint: string): Promise<boolean>;
   };
   signOut(): Promise<void>;
 }
@@ -95,6 +102,12 @@ export const api: Backend = {
     status: () => request("GET", "/capture-key"),
     create: async () => (await request<{ key: string }>("POST", "/capture-key")).key,
     remove: async () => void (await request("DELETE", "/capture-key")),
+  },
+  push: {
+    key: async () => (await request<{ publicKey: string }>("GET", "/push")).publicKey,
+    save: async (device) => void (await request("PUT", "/push", device)),
+    remove: async (endpoint) => void (await request("DELETE", "/push", { endpoint })),
+    test: async (endpoint) => (await request<{ sent: boolean }>("POST", "/push/test", { endpoint })).sent,
   },
   signOut: async () => void (await request("DELETE", "/session")),
 };

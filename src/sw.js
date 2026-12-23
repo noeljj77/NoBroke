@@ -41,3 +41,28 @@ self.addEventListener("fetch", (event) => {
   const wanted = request.mode === "navigate" ? "/" : request;
   event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(wanted)) ?? fetch(request)));
 });
+
+// iOS takes back permission if a push arrives and nothing is shown, so something always is.
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try {
+    notice = event.data.json().notification ?? {};
+  } catch {
+    // Shown with the words below instead.
+  }
+  const { title = "NoBroke", body = "Open the app to see what's coming up.", navigate = "/" } = notice;
+  event.waitUntil(self.registration.showNotification(title, { body, icon: "/icon-192.png", data: { navigate } }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.navigate ?? "/", self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async ([open]) => {
+      if (!open) return self.clients.openWindow(url.href);
+      await open.focus();
+      open.postMessage({ open: url.hash.slice(1) });
+    }),
+  );
+});

@@ -3,6 +3,7 @@ import { type Backup, backupSchema, toCsv, toRestore } from "../../shared/backup
 import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
 import { stamp, useWallet } from "../data/wallet.ts";
 import { CaptureSetup } from "./CaptureSetup.tsx";
+import { Reminders } from "./Reminders.tsx";
 import { Choice, Field, Sheet, Switch } from "../ui/bits.tsx";
 import { CURRENCY_NAMES, plainDay, PLACES, toTyped, zoneOf } from "../ui/text.ts";
 
@@ -150,6 +151,7 @@ export function SettingsScreen() {
         )}
       </Group>
 
+      {!wallet.isDemo && <Reminders />}
       {!wallet.isDemo && <CaptureSetup />}
 
       <Group title="Your data">
