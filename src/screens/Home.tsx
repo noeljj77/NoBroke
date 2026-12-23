@@ -2,7 +2,7 @@ import { type PointerEvent, useState } from "react";
 import { addDays, daysBetween, monthEnd, monthOf, monthStart, parts } from "../../shared/dates.ts";
 import { type Currency, formatMoney, spokenMoney } from "../../shared/money.ts";
 import { yearlyCost } from "../../shared/renewals.ts";
-import type { Expense } from "../../shared/schemas.ts";
+import type { Expense, Subscription } from "../../shared/schemas.ts";
 import { compareMonths, type SafeToSpend, spending, stillOwed, totalSpent } from "../../shared/stats.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount, Choice, IconButton } from "../ui/bits.tsx";
@@ -10,14 +10,16 @@ import { ExpenseRow } from "../ui/ExpenseRow.tsx";
 import type { Draft } from "../ui/ExpenseSheet.tsx";
 import { InstallGuide } from "../ui/InstallGuide.tsx";
 import { Review } from "../ui/Review.tsx";
+import { Decisions, SubscriptionRow } from "./Subscriptions.tsx";
 import { inMonth, longDay, placeName, shortDay, zoneOf } from "../ui/text.ts";
 
 const heading = "text-sm font-semibold text-soft";
 
-export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
+export function Home({ safe, onForm, onOpen, onSubscription, onSettings, onExpenses }: {
   safe: SafeToSpend;
   onForm: (draft: Draft) => void;
   onOpen: (expense: Expense) => void;
+  onSubscription: (subscription: Subscription) => void;
   onSettings: () => void;
   onExpenses: () => void;
 }) {
@@ -56,6 +58,7 @@ export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
       {!wallet.isDemo && <InstallGuide />}
       <SafeTile safe={safe} currency={home} onSettings={onSettings} />
       <MonthTile month={month} />
+      <Decisions onOpen={onSubscription} />
       <Review onForm={onForm} />
 
       {settings.twoCurrencies && (
@@ -74,15 +77,8 @@ export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
           <h2 className={heading}>Next charges</h2>
           <ul className="mt-2 divide-y divide-line">
             {upcoming.map((s) => (
-              <li key={s.id} className="flex items-center gap-4 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{s.name}</span>
-                  <span className="block text-sm text-soft">
-                    {s.trial ? "Trial ends " : ""}
-                    {whenIs(daysBetween(today, s.nextRenewal), shortDay(s.nextRenewal))}
-                  </span>
-                </span>
-                <Amount amount={s.amount} currency={s.currency} className="columns font-semibold" />
+              <li key={s.id}>
+                <SubscriptionRow subscription={s} onOpen={onSubscription} />
               </li>
             ))}
           </ul>
@@ -91,7 +87,7 @@ export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
 
       <CategoriesTile month={month} />
 
-      {subscriptions.length > 0 && (
+      {subscriptions.some((s) => !s.cancelledOn) && (
         <section className="tile order-6 col-span-full">
           <h2 className={heading}>Subscriptions and bills in a year</h2>
           <Amount amount={yearlyCost(subscriptions, home, rate)} currency={home} className="figure mt-3 block text-4xl" />
@@ -151,12 +147,6 @@ export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
       </div>
     </div>
   );
-}
-
-function whenIs(days: number, date: string) {
-  if (days <= 0) return "today";
-  if (days === 1) return "tomorrow";
-  return `in ${days} days, ${date}`;
 }
 
 function SafeTile({ safe, currency, onSettings }: { safe: SafeToSpend; currency: Currency; onSettings: () => void }) {

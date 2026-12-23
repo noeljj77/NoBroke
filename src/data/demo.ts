@@ -1,6 +1,7 @@
 import { type Category, guessCategory } from "../../shared/categories.ts";
 import { addDays, addMonths, type Day, monthEnd, monthStart, parts } from "../../shared/dates.ts";
 import type { Currency } from "../../shared/money.ts";
+import { chargeId, chargesUntil } from "../../shared/renewals.ts";
 import type { AppState, Capture, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { type Backend, NOTHING_TO_SYNC } from "./api.ts";
 
@@ -186,6 +187,22 @@ export function createDemo(): Backend {
       expenses: between("2000-01-01", "9999-12-31"),
     }),
     saveExpense,
+    saveSubscription: async (subscription) => {
+      let saved = subscription;
+      if (!subscription.cancelledOn && !subscription.deleted) {
+        const { days, next } = chargesUntil(subscription, TODAY);
+        const { id, amount, currency, category, name } = subscription;
+        for (const spentOn of days) {
+          await saveExpense({
+            id: chargeId(id, spentOn), kind: "spend", amount, currency, rate: RATE, category, note: name, spentOn, pace: "normal",
+            refundOf: null, owed: 0, owedBy: "", subscriptionId: id, updatedAt: Date.now(), deleted: false,
+          });
+        }
+        if (days.length > 0) saved = { ...subscription, nextRenewal: next, trial: false };
+      }
+      subscriptions.set(saved.id, saved);
+      return saved;
+    },
     saveBatch: async (batch) => {
       for (const expense of batch.expenses) await saveExpense(expense);
       for (const subscription of batch.subscriptions) subscriptions.set(subscription.id, subscription);

@@ -13,6 +13,7 @@ export function Amount({ amount, currency, className }: { amount: number; curren
 const PATHS = {
   home: "M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z",
   list: "M5 7h14M5 12h14M5 17h9",
+  repeat: "M5 11V9.5A2.5 2.5 0 0 1 7.5 7H18m-3-3 3 3-3 3M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H6m3 3-3-3 3-3",
   settings: "M4 8h9m5 0h2M4 16h2m5 0h9M15.5 5.5v5M8.5 13.5v5",
   plus: "M12 5v14M5 12h14",
   left: "m14.5 6-6 6 6 6",

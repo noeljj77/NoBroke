@@ -41,6 +41,15 @@ export const device = {
   get: <T,>(key: string) => run<T | undefined>("readonly", (store) => store.get(key)),
   set: (key: string, value: unknown) => run("readwrite", (store) => store.put(value, key)),
   remove: (key: string) => run("readwrite", (store) => store.delete(key)),
+  /** Checks and removes in one transaction, so a value saved in between can never be the one removed. */
+  removeIf: <T,>(key: string, isSame: (value: T) => boolean) =>
+    run("readwrite", (store) => {
+      const request = store.get(key) as IDBRequest<T | undefined>;
+      request.addEventListener("success", () => {
+        if (request.result !== undefined && isSame(request.result)) store.delete(key);
+      });
+      return request;
+    }),
   clear: () => run("readwrite", (store) => store.clear()),
   /** Everything whose key starts with `prefix`, in key order. */
   list: <T,>(prefix: string) => run<T[]>("readonly", (store) => store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`))),

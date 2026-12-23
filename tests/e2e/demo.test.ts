@@ -51,7 +51,7 @@ for (const [name, size] of [
 ] as const) {
   test(`nothing spills sideways or is too small to tap: ${name}`, async ({ page }) => {
     await page.setViewportSize(size);
-    for (const link of ["Home", "Expenses", "Settings"]) {
+    for (const link of ["Home", "Expenses", "Subscriptions", "Settings"]) {
       await page.getByRole("link", { name: link, exact: true }).click();
       await page.waitForTimeout(150);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${link}.png`, fullPage: true });

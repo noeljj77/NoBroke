@@ -1,11 +1,12 @@
 import type { Category } from "../../shared/categories.ts";
-import type { AppState, Expense, Settings } from "../../shared/schemas.ts";
+import type { AppState, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { api, ApiError, type Backend, type SyncStatus } from "./api.ts";
 import { device } from "./device.ts";
 
 /** A change made on this device that the server has not confirmed yet. */
 type Change = { key: string; turn: number } & (
   | { type: "expense"; value: Expense }
+  | { type: "subscription"; value: Subscription }
   | { type: "settings"; value: Settings }
   | { type: "ignore"; value: { id: string; ignored: boolean } }
   | { type: "rule"; value: { word: string; category: Category } }
@@ -22,24 +23,28 @@ function keyOf(change: NewChange) {
   return `${WAITING}${change.type}:${change.type === "rule" ? change.value.word : change.value.id}`;
 }
 
-/** Puts changes on top of saved data. For expenses, the newest version wins. */
+/** Puts changes on top of saved data. For expenses and subscriptions, the newest version wins. */
 export function applyChanges(state: AppState, changes: (NewChange | Change)[]): AppState {
   const expenses = new Map([...state.owing, ...state.expenses].map((e) => [e.id, e]));
+  const subscriptions = new Map(state.subscriptions.map((s) => [s.id, s]));
   // Data saved by an older version of the app has no captures.
   let { settings, rules, captures = [] } = state;
   for (const change of changes) {
     if (change.type === "settings") settings = change.value;
-    else if (change.type === "ignore") {
+    else if (change.type === "subscription") {
+      if ((subscriptions.get(change.value.id)?.updatedAt ?? 0) < change.value.updatedAt) subscriptions.set(change.value.id, change.value);
+    } else if (change.type === "ignore") {
       const { id, ignored } = change.value;
       if (ignored) captures = captures.filter((capture) => capture.id !== id);
     } else if (change.type === "rule") rules = { ...rules, [change.value.word]: change.value.category };
     else if ((expenses.get(change.value.id)?.updatedAt ?? 0) < change.value.updatedAt) expenses.set(change.value.id, change.value);
   }
-  return { ...state, settings, rules, captures, expenses: [...expenses.values()] };
+  return { ...state, settings, rules, captures, subscriptions: [...subscriptions.values()], expenses: [...expenses.values()] };
 }
 
 const send = (change: Change) => {
   if (change.type === "expense") return api.saveExpense(change.value);
+  if (change.type === "subscription") return api.saveSubscription(change.value);
   if (change.type === "settings") return api.saveSettings(change.value);
   if (change.type === "ignore") return api.ignoreCapture(change.value.id, change.value.ignored);
   return api.saveRule(change.value.word, change.value.category);
@@ -62,41 +67,44 @@ export function createSynced(): Backend {
   const recent = new Map<string, Change>();
   let writing: Promise<unknown> = Promise.resolve();
   let sending: Promise<Map<string, unknown>> | null = null;
-  let sendAgain = false;
+  let queued: Promise<Map<string, unknown>> | null = null;
   let loading: Promise<AppState> | null = null;
 
   async function report(offline = status.offline) {
-    const waiting = new Set((await waitingChanges()).map((c) => (c.type === "expense" ? c.value.id : c.key)));
+    const waiting = new Set((await waitingChanges()).map((c) => (c.type === "expense" || c.type === "subscription" ? c.value.id : c.key)));
     status = { waiting, offline };
     for (const listener of listeners) listener();
   }
 
   async function sendAll(): Promise<Map<string, unknown>> {
     const refused = new Map<string, unknown>();
-    do {
-      sendAgain = false;
-      for (const change of await waitingChanges()) {
-        try {
-          await send(change);
-        } catch (error) {
-          if (!isRefusal(error)) throw error;
-          // The server will never take this one. Keep it here, and let the others through.
-          refused.set(change.key, error);
-          continue;
-        }
-        const saved = await device.get<AppState>(SNAPSHOT);
-        if (saved) await device.set(SNAPSHOT, applyChanges(saved, [change]));
-        // It may have been changed again while it was being sent.
-        if ((await device.get<Change>(change.key))?.turn === change.turn) await device.remove(change.key);
+    for (const change of await waitingChanges()) {
+      try {
+        await send(change);
+      } catch (error) {
+        if (!isRefusal(error)) throw error;
+        // The server will never take this one. Keep it here, and let the others through.
+        refused.set(change.key, error);
+        continue;
       }
-    } while (sendAgain);
+      const saved = await device.get<AppState>(SNAPSHOT);
+      if (saved) await device.set(SNAPSHOT, applyChanges(saved, [change]));
+      // It may have been changed again while it was being sent.
+      await device.removeIf<Change>(change.key, (now) => now.turn === change.turn);
+    }
     return refused;
   }
 
+  /** One at a time. Asking during a send starts another after it, even if that one fails. */
   function flush(): Promise<Map<string, unknown>> {
     if (sending) {
-      sendAgain = true;
-      return sending;
+      queued ??= sending
+        .catch(() => undefined)
+        .then(() => {
+          queued = null;
+          return flush();
+        });
+      return queued;
     }
     sending = sendAll().finally(() => {
       sending = null;
@@ -125,7 +133,7 @@ export function createSynced(): Backend {
     if (problem === undefined) return;
     if (isRefusal(problem)) {
       if (recent.get(change.key) === change) recent.delete(change.key);
-      await device.remove(change.key);
+      await device.removeIf<Change>(change.key, (now) => now.turn === change.turn);
       await report();
     }
     throw problem;
@@ -169,10 +177,12 @@ export function createSynced(): Backend {
       return applyChanges(saved, await waitingChanges());
     },
     load: () => {
-      loading ??= load().finally(() => {
-        loading = null;
+      // One that began without a signal may fail just as the signal returns, so try again after it.
+      const mine = (loading ? loading.catch(load) : load()).finally(() => {
+        if (loading === mine) loading = null;
       });
-      return loading;
+      loading = mine;
+      return mine;
     },
     backup: async () => {
       await flush();
@@ -180,6 +190,10 @@ export function createSynced(): Backend {
     },
     saveExpense: async (value) => {
       await save({ type: "expense", value });
+      return value;
+    },
+    saveSubscription: async (value) => {
+      await save({ type: "subscription", value });
       return value;
     },
     saveSettings: (value) => save({ type: "settings", value }),

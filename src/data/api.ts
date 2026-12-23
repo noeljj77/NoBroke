@@ -1,7 +1,7 @@
 import type { Backup } from "../../shared/backup.ts";
 import type { Category } from "../../shared/categories.ts";
 import type { Day } from "../../shared/dates.ts";
-import type { AppState, Batch, Expense, Settings } from "../../shared/schemas.ts";
+import type { AppState, Batch, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 
 export interface CaptureStatus {
   createdAt: number;
@@ -10,7 +10,7 @@ export interface CaptureStatus {
 }
 
 export interface SyncStatus {
-  /** IDs of expenses, and other changes, that have not reached the server. */
+  /** IDs of expenses and subscriptions, and other changes, that have not reached the server. */
   waiting: ReadonlySet<string>;
   offline: boolean;
 }
@@ -32,6 +32,7 @@ export interface Backend {
   range(from: Day, to: Day): Promise<Expense[]>;
   backup(): Promise<Backup>;
   saveExpense(expense: Expense): Promise<Expense>;
+  saveSubscription(subscription: Subscription): Promise<Subscription>;
   saveBatch(batch: Batch): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
   saveRule(word: string, category: Category): Promise<void>;
@@ -85,6 +86,7 @@ export const api: Backend = {
   range: (from, to) => request("GET", `/expenses?from=${from}&to=${to}`),
   backup: () => request("GET", "/backup"),
   saveExpense: (expense) => request("PUT", "/expenses", expense),
+  saveSubscription: (subscription) => request("PUT", "/subscriptions", subscription),
   saveBatch: async (batch) => void (await request("POST", "/batch", batch)),
   saveSettings: async (settings) => void (await request("PUT", "/settings", settings)),
   saveRule: async (word, category) => void (await request("PUT", "/rules", { word, category })),

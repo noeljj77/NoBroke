@@ -142,3 +142,50 @@ test("a refresh that was already on its way cannot undo a newer change", async (
   await expect(page.getByRole("button", { name: "I'm in the UAE" })).toBeVisible();
   await expect(row(page, "race")).toContainText("₹18");
 });
+
+test("coming back online during a failing save sends it again straight away", async ({ page }) => {
+  await page.waitForLoadState("networkidle");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let sends = 0;
+  await page.route("**/api/expenses", async (route) => {
+    sends += 1;
+    if (sends > 1) return route.continue();
+    await held;
+    await route.abort();
+  });
+  const asked = page.waitForRequest("**/api/expenses");
+  await add(page, "19 lift lobby");
+  await asked;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(200);
+  release();
+  await expect.poll(() => onServer(page, "lift lobby")).toEqual([1900]);
+  await expect(row(page, "lift lobby")).not.toContainText("Waiting to sync");
+});
+
+test("a second change made just as the first finishes sending is kept", async ({ page }) => {
+  await page.waitForLoadState("networkidle");
+  // Changes the country back at the moment the app checks whether the first change is still the newest.
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    let armed = true;
+    IDBObjectStore.prototype.get = function (key) {
+      const request = get.call(this, key) as IDBRequest<unknown>;
+      if (armed && key === "waiting:settings") {
+        armed = false;
+        request.addEventListener("success", () => {
+          [...document.querySelectorAll("button")].find((b) => b.textContent === "I'm in the UAE")?.click();
+        });
+      }
+      return request;
+    };
+  });
+  await page.getByRole("button", { name: "I'm in India" }).click();
+  await expect(page.getByText("You're in the UAE")).toBeVisible();
+  await expect
+    .poll(async () => ((await (await page.request.get("/api/backup")).json()) as { settings: { spending: string } }).settings.spending)
+    .toBe("AED");
+  await page.reload();
+  await expect(page.getByText("You're in the UAE")).toBeVisible();
+});

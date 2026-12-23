@@ -77,8 +77,10 @@ test("a payment is added with a category, undone, then added again", async ({ pa
   await item.getByLabel("Category for Sample Traders").selectOption("Food");
   await item.getByRole("button", { name: "Add" }).click();
   await expect(item).toHaveCount(0);
+  // This only shows once the payment is stored on the device.
+  await expect(page.getByText("Added Sample Traders")).toBeVisible();
   await page.reload();
-  await expect(row(page, "Sample Traders")).toBeVisible();
+  await expect(page.getByLabel("Add an expense")).toBeVisible();
   await expect(item).toHaveCount(0);
   await expect.poll(() => onServer(page, "Sample Traders")).toEqual([3300]);
 
@@ -122,6 +124,23 @@ test("warns when it was already typed in", async ({ page }) => {
   await pay(page, { shop: "Noodle Example", amount: "AED 37.00" });
   const item = card(page, "Noodle Example");
   await expect(item).toContainText("You already have noodles for the same amount that day.");
+  await item.getByRole("button", { name: "Same one, skip it" }).click();
+  await expect(item).toHaveCount(0);
+});
+
+test("warns when it is a subscription that logs itself", async ({ page }) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
+  const next = new Date(Date.parse(today) + 2 * 86_400_000).toISOString().slice(0, 10);
+  const saved = await page.request.put("/api/subscriptions", {
+    data: {
+      id: "sample-stream-1", kind: "subscription", name: "Sample Stream", amount: 4100, currency: "AED", category: "Subscriptions", cycle: "monthly",
+      nextRenewal: next, anchorDay: Number(next.slice(8)), trial: false, cancelBy: null, cancelUrl: null, cancelledOn: null, updatedAt: Date.now(), deleted: false,
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  await pay(page, { shop: "Stream Example", amount: "AED 41.00" });
+  const item = card(page, "Stream Example");
+  await expect(item).toContainText("NoBroke will log Sample Stream by itself");
   await item.getByRole("button", { name: "Same one, skip it" }).click();
   await expect(item).toHaveCount(0);
 });

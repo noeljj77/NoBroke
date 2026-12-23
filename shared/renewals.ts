@@ -1,4 +1,4 @@
-import { addDays, addMonths, type Day, monthEnd } from "./dates.ts";
+import { addDays, addMonths, type Day, daysBetween, monthEnd } from "./dates.ts";
 import { convert, type Currency, type Money } from "./money.ts";
 
 export const CYCLES = ["weekly", "monthly", "quarterly", "yearly"] as const;
@@ -35,6 +35,29 @@ export function chargesUntil(schedule: Schedule, until: Day): { days: Day[]; nex
 
 /** The same charge always gets the same ID, which is what stops it being logged twice. */
 export const chargeId = (subscriptionId: string, day: Day) => `${subscriptionId}:${day}`;
+
+/** The last day to act before money leaves: the "cancel by" date, or the end of a trial. */
+export function decideBy(
+  item: Recurring & { trial: boolean; cancelBy: Day | null },
+  today: Day,
+): Day | null {
+  if (item.cancelledOn) return null;
+  if (item.cancelBy && item.cancelBy >= today) return item.cancelBy;
+  return item.trial && item.nextRenewal >= today ? item.nextRenewal : null;
+}
+
+/** Banks can take a renewal a few days early or late. */
+const DRIFT = 3;
+
+/** A regular payment that is due around the day this was paid, for the same amount. */
+export const findRenewal = <T extends Recurring>(payment: Money & { paidOn: Day }, items: T[]): T | undefined =>
+  items.find(
+    (item) =>
+      !item.cancelledOn &&
+      item.amount === payment.amount &&
+      item.currency === payment.currency &&
+      Math.abs(daysBetween(payment.paidOn, item.nextRenewal)) <= DRIFT,
+  );
 
 /** What is still to be charged this month, in one currency. */
 export function stillToCharge(items: Recurring[], today: Day, currency: Currency, rate: number): number {

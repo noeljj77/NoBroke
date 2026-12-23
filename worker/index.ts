@@ -164,8 +164,7 @@ app.use(async (c, next) => {
   await next();
 });
 
-async function catchUp(c: Context<App>) {
-  const db = c.env.DB;
+async function catchUp(db: D1Database, context: { waitUntil(promise: Promise<unknown>): void }) {
   const now = Date.now();
   const settings = await getSettings(db);
   const today = todayIn(settings?.timeZone ?? "Asia/Dubai", new Date(now));
@@ -173,7 +172,7 @@ async function catchUp(c: Context<App>) {
   const refresh = refreshRate(db, today, rate !== null, now);
   if (rate) {
     // A saved rate is good enough to open with. The new one is ready next time.
-    c.executionCtx.waitUntil(refresh);
+    context.waitUntil(refresh);
   } else {
     await refresh;
     rate = await latestRate(db);
@@ -183,7 +182,7 @@ async function catchUp(c: Context<App>) {
 }
 
 app.get("/state", async (c) => {
-  const { settings, today, rate } = await catchUp(c);
+  const { settings, today, rate } = await catchUp(c.env.DB, c.executionCtx);
   const [rules, subscriptions, expenses, owing, captures] = await Promise.all([
     getRules(c.env.DB),
     listSubscriptions(c.env.DB),
@@ -209,7 +208,7 @@ app.put("/expenses", async (c) => {
 app.put("/subscriptions", async (c) => {
   const subscription = await body(c, subscriptionSchema);
   // Log what is already due at the old price before changing anything.
-  const { now } = await catchUp(c);
+  const { now } = await catchUp(c.env.DB, c.executionCtx);
   const before = await getSubscription(c.env.DB, subscription.id);
   await saveSubscription(c.env.DB, subscription).run();
   const saved = await getSubscription(c.env.DB, subscription.id);
@@ -275,4 +274,10 @@ app.onError((error, c) => {
   return c.json({ error: "Something went wrong on the server. Try again." }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Runs once a day, so charges are logged even when the app is not opened. */
+  async scheduled(_event, env, context) {
+    await catchUp(env.DB, context);
+  },
+} satisfies ExportedHandler<Env>;

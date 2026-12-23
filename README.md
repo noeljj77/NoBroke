@@ -11,9 +11,10 @@ What works so far:
 - Search, edit, undo, back up and restore
 - Install it on an iPhone, open it with no signal, and add expenses that sync later
 - Send UPI texts and Apple Pay payments from an iPhone shortcut, then review each one before it counts
+- Track subscriptions, bills and free trials, with each charge logged on its day and trials flagged before they end
 - Try it all with sample data from the sign-in screen
 
-Subscriptions come next.
+A monthly recap comes next.
 
 ## Run it locally
 

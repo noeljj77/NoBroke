@@ -21,6 +21,12 @@ export const CURRENCY_NAMES = [
   ["AED", "AED Dirhams"],
 ] as const satisfies readonly (readonly [Currency, string])[];
 
+export function whenIs(days: number, date: string) {
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return `in ${days} days, ${date}`;
+}
+
 /** Digits for an amount box, such as 45 or 45.50. */
 export const toTyped = (minor: number) => (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
 

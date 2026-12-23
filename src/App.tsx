@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { monthOf } from "../shared/dates.ts";
 import { stillToCharge } from "../shared/renewals.ts";
-import type { AppState, Expense } from "../shared/schemas.ts";
+import type { AppState, Expense, Subscription } from "../shared/schemas.ts";
 import { safeToSpend } from "../shared/stats.ts";
 import { ApiError, type Backend } from "./data/api.ts";
 import { createDemo } from "./data/demo.ts";
@@ -11,10 +11,12 @@ import { useWallet, useWalletState, WalletContext } from "./data/wallet.ts";
 import { Expenses } from "./screens/Expenses.tsx";
 import { Home } from "./screens/Home.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
+import { Subscriptions } from "./screens/Subscriptions.tsx";
 import { Setup, SignIn } from "./screens/Welcome.tsx";
 import { Icon } from "./ui/bits.tsx";
 import { type Draft, ExpenseSheet } from "./ui/ExpenseSheet.tsx";
 import { QuickAdd } from "./ui/QuickAdd.tsx";
+import { SubscriptionSheet } from "./ui/SubscriptionSheet.tsx";
 import { inMonth } from "./ui/text.ts";
 import { useKeyboardSpace } from "./ui/useKeyboardSpace.ts";
 
@@ -82,6 +84,7 @@ function Wallet({ backend, first, onSignedOut }: { backend: Backend; first: AppS
 const TABS = [
   ["home", "Home", "home"],
   ["expenses", "Expenses", "list"],
+  ["subscriptions", "Subscriptions", "repeat"],
   ["settings", "Settings", "settings"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -93,6 +96,7 @@ function Main() {
   const { settings, expenses, subscriptions, today, rate } = wallet;
   const [tab, setTab] = useState<Tab>(readTab);
   const [sheet, setSheet] = useState<{ key: number; editing?: Expense; start?: Draft } | null>(null);
+  const [regular, setRegular] = useState<{ key: number; editing?: Subscription } | null>(null);
   const typing = useKeyboardSpace();
   const update = useUpdate();
 
@@ -108,6 +112,7 @@ function Main() {
     location.hash = next;
   };
   const edit = (expense: Expense) => setSheet({ key: Date.now(), editing: expense });
+  const openRegular = (editing?: Subscription) => setRegular({ key: Date.now(), ...(editing && { editing }) });
   const start = (draft: Draft) => setSheet({ key: Date.now(), start: draft });
 
   const safe = safeToSpend({
@@ -160,15 +165,23 @@ function Main() {
             </p>
           )}
           {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
-          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
+          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
           {tab === "expenses" && <Expenses onOpen={edit} />}
+          {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}
           {tab === "settings" && <SettingsScreen />}
         </main>
         {tab !== "settings" && (
           <div
             className={`fixed inset-x-0 z-20 border-t border-line bg-ink px-3 py-3 lg:sticky lg:bottom-0 lg:border-0 lg:px-6 lg:pb-6 ${typing ? "bottom-(--keyboard)" : "bottom-[calc(env(safe-area-inset-bottom)+3.5rem)]"}`}
           >
-            <QuickAdd share={safe.state === "no-budget" ? null : safe.share} onForm={start} />
+            {tab === "subscriptions" ? (
+              <button type="button" className="btn-main min-h-13 w-full" onClick={() => openRegular()}>
+                <Icon name="plus" />
+                Add a subscription or bill
+              </button>
+            ) : (
+              <QuickAdd share={safe.state === "no-budget" ? null : safe.share} onForm={start} />
+            )}
           </div>
         )}
       </div>
@@ -182,6 +195,7 @@ function Main() {
           onOpen={start}
         />
       )}
+      {regular && <SubscriptionSheet key={regular.key} {...(regular.editing && { editing: regular.editing })} onClose={() => setRegular(null)} />}
     </div>
   );
 }

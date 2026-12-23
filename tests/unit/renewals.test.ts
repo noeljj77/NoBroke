@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chargeId, chargesUntil, type Recurring, stillToCharge, yearlyCost } from "../../shared/renewals.ts";
+import { chargeId, chargesUntil, decideBy, findRenewal, stillToCharge, type Recurring, yearlyCost } from "../../shared/renewals.ts";
 
 const netflix: Recurring = {
   amount: 3900,
@@ -64,5 +64,26 @@ describe("renewals", () => {
     expect(yearlyCost([netflix, yearly, { ...netflix, cancelledOn: "2026-01-01" }], "INR", 25)).toBe(
       3900 * 12 * 25 + 150000,
     );
+  });
+});
+
+describe("the last day to act", () => {
+  const trial = { amount: 2200, currency: "AED", cycle: "monthly", nextRenewal: "2026-12-21", anchorDay: 21, cancelledOn: null, trial: true, cancelBy: null } as const;
+  it("is the cancel by date, then the end of the trial", () => {
+    expect(decideBy({ ...trial, cancelBy: "2026-12-19" }, "2026-12-18")).toBe("2026-12-19");
+    expect(decideBy({ ...trial, cancelBy: "2026-12-19" }, "2026-12-20")).toBe("2026-12-21");
+    expect(decideBy(trial, "2026-12-18")).toBe("2026-12-21");
+  });
+  it("is nothing for a normal, cancelled or finished one", () => {
+    expect(decideBy({ ...trial, trial: false }, "2026-12-18")).toBeNull();
+    expect(decideBy({ ...trial, cancelledOn: "2026-12-18" }, "2026-12-18")).toBeNull();
+    expect(decideBy({ ...trial, trial: false, cancelBy: "2026-12-01" }, "2026-12-18")).toBeNull();
+  });
+  it("spots a payment for something about to renew", () => {
+    const paid = { amount: 2200, currency: "AED", paidOn: "2026-12-19" } as const;
+    expect(findRenewal(paid, [trial])).toBe(trial);
+    expect(findRenewal({ ...paid, paidOn: "2026-12-17" }, [trial])).toBeUndefined();
+    expect(findRenewal({ ...paid, currency: "INR" }, [trial])).toBeUndefined();
+    expect(findRenewal(paid, [{ ...trial, cancelledOn: "2026-12-18" }])).toBeUndefined();
   });
 });

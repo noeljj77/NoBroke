@@ -1,7 +1,9 @@
+import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Expense } from "../../shared/schemas.ts";
-import { call, clearDatabase, expense, mockRate, settings, signIn, subscription } from "./helpers.ts";
+import worker from "../../worker/index.ts";
+import { call, clearDatabase, expense, mockRate, PASSCODE, settings, signIn, subscription } from "./helpers.ts";
 
 let cookie = "";
 let source: ReturnType<typeof mockRate>;
@@ -130,6 +132,19 @@ describe("renewals", () => {
     await state();
     expect(days(await range("2027-01-01", "2027-12-31"))).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
     expect((await state()).subscriptions[0]?.nextRenewal).toBe("2027-04-30");
+  });
+
+  it("logs charges from the daily job, once, without the app being opened", async () => {
+    await start();
+    // Just after midnight in the UAE on the 31st, when it is still the 30th in UTC.
+    setNow("2027-01-30T20:05:00Z");
+    for (let i = 0; i < 2; i++) {
+      const context = createExecutionContext();
+      await worker.scheduled(createScheduledController({ cron: "5 20 * * *" }), { ...env, APP_PASSCODE: PASSCODE }, context);
+      await waitOnExecutionContext(context);
+    }
+    const { results } = await env.DB.prepare("SELECT id FROM expenses").all();
+    expect(results).toEqual([{ id: "netflix-0001:2027-01-31" }]);
   });
 
   it("uses the rate from the charge's own day", async () => {

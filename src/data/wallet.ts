@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Category } from "../../shared/categories.ts";
 import { addMonths, type Day, monthEnd, monthOf, monthStart, todayIn } from "../../shared/dates.ts";
-import { type AppState, BATCH_SIZE, type Batch, type Capture, type Expense, type Settings } from "../../shared/schemas.ts";
+import { type AppState, BATCH_SIZE, type Batch, type Capture, type Expense, type Settings, type Subscription } from "../../shared/schemas.ts";
 import { ApiError, type Backend } from "./api.ts";
 
 export interface Toast {
@@ -74,9 +74,13 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     };
     // What is on screen may be from this device's memory, so check it straight away.
     onReturn();
+    let seen = todayIn(timeZone);
     const timer = setInterval(() => {
-      setToday(todayIn(timeZone));
-      if (backend.sync.get().waiting.size > 0) onReturn();
+      const now = todayIn(timeZone);
+      // A new day can bring new charges.
+      if (now !== seen || backend.sync.get().waiting.size > 0) onReturn();
+      seen = now;
+      setToday(now);
     }, 30_000);
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("online", onReturn);
@@ -103,7 +107,8 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     setMonths("all");
   }, [backend]);
 
-  const put = useCallback((expense: Expense) => setExpenses((now) => new Map(now).set(expense.id, expense)), []);
+  // A slow reply about an older version must not replace a newer change.
+  const put = useCallback((expense: Expense) => setExpenses((now) => keepNewest(now, [expense])), []);
 
   /** Shows the change at once, and puts things back if it could not be saved. */
   const save = useCallback(
@@ -116,6 +121,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
         return true;
       } catch (error) {
         setExpenses((now) => {
+          if (now.get(expense.id)?.updatedAt !== expense.updatedAt) return now;
           const next = new Map(now);
           if (previous) next.set(previous.id, previous);
           else next.delete(expense.id);
@@ -201,6 +207,41 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     [save, say, setIgnoredOnServer],
   );
 
+  const saveSubscription = useCallback(
+    async (subscription: Subscription, previous?: Subscription): Promise<boolean> => {
+      setToast(null);
+      const show = (item: Subscription | undefined) =>
+        setState((now) => {
+          const others = now.subscriptions.filter((s) => s.id !== subscription.id);
+          return { ...now, subscriptions: item ? [...others, item] : others };
+        });
+      show(subscription);
+      try {
+        await backend.saveSubscription(subscription);
+      } catch (error) {
+        show(previous);
+        failed(error);
+        return false;
+      }
+      // The server may have logged or taken back a charge. Offline, that shows after the next sync.
+      if (!backend.sync.get().waiting.has(subscription.id)) await refresh().catch(() => undefined);
+      return true;
+    },
+    [backend, failed, refresh],
+  );
+
+  /** Saves a change to a subscription, with a way back. */
+  const changeSubscription = useCallback(
+    async (before: Subscription, change: Partial<Subscription>, text: string) => {
+      const after = { ...before, ...change, updatedAt: stamp(before.updatedAt) };
+      if (!(await saveSubscription(after, before))) return;
+      say(text, [{ label: "Undo", run: () => void saveSubscription({ ...before, updatedAt: stamp(after.updatedAt) }, after) }]);
+    },
+    [saveSubscription, say],
+  );
+  const cancelSubscription = (s: Subscription) => changeSubscription(s, { cancelledOn: today }, `NoBroke won't log ${s.name} any more`);
+  const deleteSubscription = (s: Subscription) => changeSubscription(s, { deleted: true }, `Deleted ${s.name}`);
+
   const saveSettings = useCallback(
     async (settings: Settings): Promise<boolean> => {
       const before = state.settings;
@@ -263,6 +304,14 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     [expenses],
   );
 
+  const subscriptions = useMemo(
+    () =>
+      state.subscriptions
+        .filter((s) => !s.deleted)
+        .sort((a, b) => a.nextRenewal.localeCompare(b.nextRenewal) || a.name.localeCompare(b.name)),
+    [state.subscriptions],
+  );
+
   return {
     backend,
     sync,
@@ -272,7 +321,10 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     marketRate: state.rate,
     rate,
     rules: state.rules,
-    subscriptions: state.subscriptions,
+    subscriptions,
+    saveSubscription,
+    cancelSubscription,
+    deleteSubscription,
     expenses: live,
     captures: state.captures.filter((c) => !ignored.has(c.id) && (expenses.get(c.id)?.deleted ?? true)),
     ignore,

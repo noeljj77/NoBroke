@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { findTwin } from "../../shared/capture.ts";
+import { daysBetween } from "../../shared/dates.ts";
 import { CATEGORIES, type Category, guessCategory } from "../../shared/categories.ts";
+import { findRenewal } from "../../shared/renewals.ts";
 import type { Capture } from "../../shared/schemas.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount } from "./bits.tsx";
@@ -40,7 +42,18 @@ function ReviewItem({ capture, onForm }: { capture: Capture; onForm: (draft: Dra
   const guess = known?.category ?? guessCategory(capture.shop, wallet.rules);
   // "Other" is only a fallback, so ask instead of filing it there quietly.
   const [category, setCategory] = useState<Category | "">(known || guess !== "Other" ? guess : "");
-  const twin = findTwin(capture, wallet.expenses.filter((e) => e.kind === "spend" && !e.subscriptionId), (e) => e.spentOn);
+  const spends = wallet.expenses.filter((e) => e.kind === "spend");
+  const twin =
+    findTwin(capture, spends, (e) => e.spentOn) ??
+    // Renewals log themselves, and the bank can be a few days early or late.
+    spends.find(
+      (e) =>
+        e.subscriptionId &&
+        e.amount === capture.amount &&
+        e.currency === capture.currency &&
+        Math.abs(daysBetween(e.spentOn, capture.paidOn)) <= 3,
+    );
+  const renewal = twin ? undefined : findRenewal(capture, wallet.subscriptions);
   const note = known?.note || capture.shop;
   const name = capture.shop || "Unknown shop";
 
@@ -77,7 +90,9 @@ function ReviewItem({ capture, onForm }: { capture: Capture; onForm: (draft: Dra
   }
 
   const question = twin
-    ? `You already have ${twin.note || twin.category} for the same amount that day. Is this the same one?`
+    ? `You already have ${twin.note || twin.category} for the same amount ${twin.spentOn === capture.paidOn ? "that day" : `on ${shortDay(twin.spentOn)}`}. Is this the same one?`
+    : renewal
+      ? `NoBroke will log ${renewal.name} by itself on ${shortDay(renewal.nextRenewal)}. Is this that payment?`
     : last === "ignored"
       ? "Last time you said this wasn't spending."
       : capture.toPerson && !known
@@ -117,7 +132,7 @@ function ReviewItem({ capture, onForm }: { capture: Capture; onForm: (draft: Dra
           Edit first
         </button>
         <button type="button" className="btn-text" onClick={() => void wallet.ignore(capture)}>
-          {twin ? "Same one, skip it" : "Not spending"}
+          {twin || renewal ? "Same one, skip it" : "Not spending"}
         </button>
       </div>
     </li>
