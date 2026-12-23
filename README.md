@@ -68,3 +68,7 @@ The last one tests the built app at iPhone size, including accessibility, so run
 | `tests` | Unit, server and browser tests |
 
 Exchange rates come from [Exchange Rate API](https://www.exchangerate-api.com).
+
+## Licence
+
+[MIT](LICENSE). You can use, change and share it, as long as you keep the notice.
