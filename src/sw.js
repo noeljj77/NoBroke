@@ -5,10 +5,20 @@ const FILES = ["__FILES__"];
 const CACHE = `nobroke-app-${VERSION}`;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: "reload" })))),
-  );
+  event.waitUntil(keepFiles());
 });
+
+async function keepFiles() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(FILES.map((file) => new Request(file, { cache: "reload" })));
+  // For a few seconds after a deploy, the page can still be the old one. Keeping that would open
+  // blank, so give up here: the old version stays, and the browser tries again later.
+  const page = await (await cache.match("/")).text();
+  const wanted = page.match(/\/assets\/[^"]+/g) ?? [];
+  if (wanted.length > 0 && wanted.every((file) => FILES.includes(file))) return;
+  await caches.delete(CACHE);
+  throw new Error("The new version has not fully arrived yet.");
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(

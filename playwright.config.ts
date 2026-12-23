@@ -18,8 +18,8 @@ export default defineConfig({
     // These share the first test's database, so they wait for it to finish.
     { name: "offline", testMatch: /offline\.test\.ts/, dependencies: ["app"], use: { serviceWorkers: "block" } },
     { name: "capture", testMatch: /(capture|subscriptions)\.test\.ts/, dependencies: ["offline"], use: { serviceWorkers: "block" } },
-    // Playwright can only run service workers in Chromium.
-    { name: "installed", testMatch: /installed\.test\.ts/, dependencies: ["offline"], use: { browserName: "chromium" } },
+    // Playwright can only run service workers in Chromium. These restart the server, so nothing else may be running.
+    { name: "installed", testMatch: /installed\.test\.ts/, dependencies: ["capture", "demo"], use: { browserName: "chromium" } },
   ],
   webServer: {
     command: "node tests/e2e/serve.mjs",
