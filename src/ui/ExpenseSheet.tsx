@@ -65,7 +65,7 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
       refundOf: kind === "spend" ? null : (from.refundOf ?? null),
       subscriptionId: from.subscriptionId ?? null,
     };
-    const saved = editing ? await wallet.change(editing, details) : await wallet.add(details);
+    const saved = editing ? await wallet.change(editing, details) : await wallet.add({ ...details, ...(start.id && { id: start.id }) });
     setSaving(false);
     if (!saved) return;
     wallet.say(editing ? "Changes saved" : `Saved the ${TITLES[kind]}`);

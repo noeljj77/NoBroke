@@ -9,11 +9,12 @@ export const PASSCODE = "test-passcode-only";
 export async function call(
   method: string,
   path: string,
-  options: { body?: unknown; cookie?: string; ip?: string; passcode?: string; type?: string } = {},
+  options: { body?: unknown; cookie?: string; key?: string; ip?: string; passcode?: string; type?: string } = {},
 ) {
   const context = createExecutionContext();
   const headers = new Headers({ "content-type": options.type ?? "application/json" });
   if (options.cookie) headers.set("cookie", options.cookie);
+  if (options.key) headers.set("authorization", `Bearer ${options.key}`);
   headers.set("cf-connecting-ip", options.ip ?? "192.0.2.1");
   const body =
     options.body === undefined ? null : typeof options.body === "string" ? options.body : JSON.stringify(options.body);
@@ -33,7 +34,7 @@ export async function signIn(): Promise<string> {
 
 export async function clearDatabase() {
   await env.DB.batch([
-    ...["expenses", "subscriptions", "settings", "category_rules", "market_rates", "login_failures"].map((table) =>
+    ...["expenses", "subscriptions", "settings", "category_rules", "market_rates", "login_failures", "captures", "capture_key"].map((table) =>
       env.DB.prepare(`DELETE FROM ${table}`),
     ),
     env.DB.prepare("UPDATE rate_check SET at = 0"),

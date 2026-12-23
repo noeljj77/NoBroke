@@ -2,6 +2,7 @@ import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
 import { type Backup, backupSchema, toCsv, toRestore } from "../../shared/backup.ts";
 import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
 import { stamp, useWallet } from "../data/wallet.ts";
+import { CaptureSetup } from "./CaptureSetup.tsx";
 import { Choice, Field, Sheet, Switch } from "../ui/bits.tsx";
 import { CURRENCY_NAMES, plainDay, PLACES, toTyped, zoneOf } from "../ui/text.ts";
 
@@ -148,6 +149,8 @@ export function SettingsScreen() {
           </>
         )}
       </Group>
+
+      {!wallet.isDemo && <CaptureSetup />}
 
       <Group title="Your data">
         <p className="text-soft">{settings.lastBackup ? `Last backup: ${plainDay(settings.lastBackup)}.` : "You haven't saved a backup yet."}</p>

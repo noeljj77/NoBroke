@@ -9,6 +9,8 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 const toHex = (buffer: ArrayBuffer) =>
   [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
+export const hashText = async (text: string) => toHex(await crypto.subtle.digest("SHA-256", bytes(text)));
+
 // The key comes from the passcode, so changing the passcode ends every session.
 const signingKey = (passcode: string) =>
   crypto.subtle.importKey("raw", bytes(`nobroke-session:${passcode}`), { name: "HMAC", hash: "SHA-256" }, false, [

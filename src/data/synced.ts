@@ -7,6 +7,7 @@ import { device } from "./device.ts";
 type Change = { key: string; turn: number } & (
   | { type: "expense"; value: Expense }
   | { type: "settings"; value: Settings }
+  | { type: "ignore"; value: { id: string; ignored: boolean } }
   | { type: "rule"; value: { word: string; category: Category } }
 );
 type NewChange = Change extends infer C ? (C extends Change ? Omit<C, "key" | "turn"> : never) : never;
@@ -16,24 +17,31 @@ const WAITING = "waiting:";
 /** How long a save may hold up the screen before it counts as waiting. */
 const PATIENCE = 2500;
 
-const keyOf = (change: NewChange) =>
-  WAITING + (change.type === "expense" ? `expense:${change.value.id}` : change.type === "rule" ? `rule:${change.value.word}` : "settings");
+function keyOf(change: NewChange) {
+  if (change.type === "settings") return `${WAITING}settings`;
+  return `${WAITING}${change.type}:${change.type === "rule" ? change.value.word : change.value.id}`;
+}
 
 /** Puts changes on top of saved data. For expenses, the newest version wins. */
 export function applyChanges(state: AppState, changes: (NewChange | Change)[]): AppState {
   const expenses = new Map([...state.owing, ...state.expenses].map((e) => [e.id, e]));
-  let { settings, rules } = state;
+  // Data saved by an older version of the app has no captures.
+  let { settings, rules, captures = [] } = state;
   for (const change of changes) {
     if (change.type === "settings") settings = change.value;
-    else if (change.type === "rule") rules = { ...rules, [change.value.word]: change.value.category };
+    else if (change.type === "ignore") {
+      const { id, ignored } = change.value;
+      if (ignored) captures = captures.filter((capture) => capture.id !== id);
+    } else if (change.type === "rule") rules = { ...rules, [change.value.word]: change.value.category };
     else if ((expenses.get(change.value.id)?.updatedAt ?? 0) < change.value.updatedAt) expenses.set(change.value.id, change.value);
   }
-  return { ...state, settings, rules, expenses: [...expenses.values()] };
+  return { ...state, settings, rules, captures, expenses: [...expenses.values()] };
 }
 
 const send = (change: Change) => {
   if (change.type === "expense") return api.saveExpense(change.value);
   if (change.type === "settings") return api.saveSettings(change.value);
+  if (change.type === "ignore") return api.ignoreCapture(change.value.id, change.value.ignored);
   return api.saveRule(change.value.word, change.value.category);
 };
 
@@ -176,6 +184,7 @@ export function createSynced(): Backend {
     },
     saveSettings: (value) => save({ type: "settings", value }),
     saveRule: (word, category) => save({ type: "rule", value: { word, category } }),
+    ignoreCapture: (id, ignored) => save({ type: "ignore", value: { id, ignored } }),
     signOut: async () => {
       await api.signOut();
       recent.clear();

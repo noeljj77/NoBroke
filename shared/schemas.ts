@@ -106,6 +106,28 @@ export const rangeSchema = z
 
 export const signInSchema = z.strictObject({ passcode: z.string().min(1).max(200) });
 
+/** What an iPhone shortcut sends: a bank text, or the shop and amount from Wallet. */
+export const captureInputSchema = z.object({
+  text: z.string().max(2000).default(""),
+  shop: z.string().max(300).default(""),
+  amount: z.union([z.string().max(300), z.number().transform(String)]).default(""),
+});
+
+export const ignoreSchema = z.strictObject({ id: z.string().regex(/^cap-[a-f0-9-]{32,36}$/), ignored: z.boolean() });
+
+/** A payment waiting for him to say what it was. Its ID becomes the expense's ID, so it can only be added once. */
+export interface Capture {
+  id: string;
+  source: "upi" | "wallet";
+  amount: number;
+  currency: z.infer<typeof currency>;
+  shop: string;
+  toPerson: boolean;
+  paidOn: string;
+  /** What he chose the last time he paid here. */
+  last: { note: string; category: z.infer<typeof category> } | "ignored" | null;
+}
+
 export const rateSourceSchema = z.object({
   result: z.literal("success"),
   rates: z.object({ INR: rate }),
@@ -124,4 +146,5 @@ export interface AppState {
   expenses: Expense[];
   /** Expenses a friend should pay back, from any month, with what has come back so far. */
   owing: Expense[];
+  captures: Capture[];
 }

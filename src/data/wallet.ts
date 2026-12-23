@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Category } from "../../shared/categories.ts";
 import { addMonths, type Day, monthEnd, monthOf, monthStart, todayIn } from "../../shared/dates.ts";
-import { type AppState, BATCH_SIZE, type Batch, type Expense, type Settings } from "../../shared/schemas.ts";
+import { type AppState, BATCH_SIZE, type Batch, type Capture, type Expense, type Settings } from "../../shared/schemas.ts";
 import { ApiError, type Backend } from "./api.ts";
 
 export interface Toast {
@@ -10,7 +10,8 @@ export interface Toast {
   actions: { label: string; run: () => void }[];
 }
 
-type NewExpense = Omit<Expense, "id" | "rate" | "updatedAt" | "deleted">;
+/** A payment under review brings its own ID, so it can only be added once. */
+type NewExpense = Omit<Expense, "id" | "rate" | "updatedAt" | "deleted"> & { id?: string };
 
 /** Always newer than the version it replaces, even if this device's clock is behind. */
 export const stamp = (previous = 0) => Math.max(Date.now(), previous + 1);
@@ -33,6 +34,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
   const [expenses, setExpenses] = useState(() => byId([...first.owing, ...first.expenses]));
   const [months, setMonths] = useState<ReadonlySet<string> | "all">(() => new Set(twoMonths(first.today)));
   const [today, setToday] = useState(first.today);
+  const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
   const [toast, setToast] = useState<Toast | null>(null);
   const toastId = useRef(0);
 
@@ -134,10 +136,17 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
         say("There is no exchange rate yet. Set your own in Settings, then try again.");
         return null;
       }
-      const expense: Expense = { ...details, id: crypto.randomUUID(), rate, updatedAt: stamp(), deleted: false };
+      const expense: Expense = {
+        ...details,
+        id: details.id ?? crypto.randomUUID(),
+        rate,
+        // It may have been added and undone before, and this must be newer than that.
+        updatedAt: stamp(details.id ? expenses.get(details.id)?.updatedAt : 0),
+        deleted: false,
+      };
       return (await save(expense)) ? expense : null;
     },
-    [rate, save, say],
+    [expenses, rate, save, say],
   );
 
   const change = useCallback(
@@ -146,16 +155,50 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     [save],
   );
 
+  const setIgnoredOnServer = useCallback(
+    async (id: string, on: boolean) => {
+      setIgnored((now) => {
+        const next = new Set(now);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+      await backend.ignoreCapture(id, on).catch(failed);
+    },
+    [backend, failed],
+  );
+
+  /** Takes a payment off the review list without logging it. */
+  const ignore = useCallback(
+    async (capture: Capture) => {
+      setToast(null);
+      await setIgnoredOnServer(capture.id, true);
+      say("Skipped, not counted as spending", [
+        { label: "Undo", run: () => void setIgnoredOnServer(capture.id, false).then(refresh).catch(failed) },
+      ]);
+    },
+    [failed, refresh, say, setIgnoredOnServer],
+  );
+
   const remove = useCallback(
     async (expense: Expense, text = "Deleted") => {
       const gone = { ...expense, deleted: true, updatedAt: stamp(expense.updatedAt) };
       if (await save(gone, expense)) {
+        // Undoing a review puts the payment back on the list. Deleting it later should not.
+        const skip = expense.id.startsWith("cap-") && text === "Deleted";
+        if (skip) void setIgnoredOnServer(expense.id, true);
         say(text, [
-          { label: "Undo", run: () => void save({ ...expense, updatedAt: stamp(gone.updatedAt) }, gone) },
+          {
+            label: "Undo",
+            run: () => {
+              if (skip) void setIgnoredOnServer(expense.id, false);
+              void save({ ...expense, updatedAt: stamp(gone.updatedAt) }, gone);
+            },
+          },
         ]);
       }
     },
-    [save, say],
+    [save, say, setIgnoredOnServer],
   );
 
   const saveSettings = useCallback(
@@ -231,6 +274,8 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     rules: state.rules,
     subscriptions: state.subscriptions,
     expenses: live,
+    captures: state.captures.filter((c) => !ignored.has(c.id) && (expenses.get(c.id)?.deleted ?? true)),
+    ignore,
     today,
     hasMonth: (month: string) => months === "all" || months.has(month),
     hasEverything: months === "all",

@@ -160,7 +160,7 @@ function Main() {
             </p>
           )}
           {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
-          {tab === "home" && <Home safe={safe} onOpen={edit} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
+          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
           {tab === "expenses" && <Expenses onOpen={edit} />}
           {tab === "settings" && <SettingsScreen />}
         </main>

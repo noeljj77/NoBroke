@@ -3,6 +3,12 @@ import type { Category } from "../../shared/categories.ts";
 import type { Day } from "../../shared/dates.ts";
 import type { AppState, Batch, Expense, Settings } from "../../shared/schemas.ts";
 
+export interface CaptureStatus {
+  createdAt: number;
+  lastAt: number | null;
+  lastResult: "saved" | "repeat" | "ignored" | "unreadable" | "test" | "full" | null;
+}
+
 export interface SyncStatus {
   /** IDs of expenses, and other changes, that have not reached the server. */
   waiting: ReadonlySet<string>;
@@ -29,6 +35,12 @@ export interface Backend {
   saveBatch(batch: Batch): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
   saveRule(word: string, category: Category): Promise<void>;
+  ignoreCapture(id: string, ignored: boolean): Promise<void>;
+  captureKey: {
+    status(): Promise<CaptureStatus | null>;
+    create(): Promise<string>;
+    remove(): Promise<void>;
+  };
   signOut(): Promise<void>;
 }
 
@@ -76,5 +88,11 @@ export const api: Backend = {
   saveBatch: async (batch) => void (await request("POST", "/batch", batch)),
   saveSettings: async (settings) => void (await request("PUT", "/settings", settings)),
   saveRule: async (word, category) => void (await request("PUT", "/rules", { word, category })),
+  ignoreCapture: async (id, ignored) => void (await request("PUT", "/captures", { id, ignored })),
+  captureKey: {
+    status: () => request("GET", "/capture-key"),
+    create: async () => (await request<{ key: string }>("POST", "/capture-key")).key,
+    remove: async () => void (await request("DELETE", "/capture-key")),
+  },
   signOut: async () => void (await request("DELETE", "/session")),
 };

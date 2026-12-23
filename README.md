@@ -10,9 +10,10 @@ What works so far:
 - Spread a big one-off over the month, or leave it out
 - Search, edit, undo, back up and restore
 - Install it on an iPhone, open it with no signal, and add expenses that sync later
+- Send UPI texts and Apple Pay payments from an iPhone shortcut, then review each one before it counts
 - Try it all with sample data from the sign-in screen
 
-Automatic capture of UPI and Apple Pay payments comes next, then subscriptions.
+Subscriptions come next.
 
 ## Run it locally
 

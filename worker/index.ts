@@ -5,17 +5,32 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { z } from "zod";
 import type { Backup } from "../shared/backup.ts";
+import { readBankText, readWallet } from "../shared/capture.ts";
 import { addMonths, monthEnd, monthStart, todayIn } from "../shared/dates.ts";
+import { formatMoney } from "../shared/money.ts";
 import {
   type AppState,
   batchSchema,
+  captureInputSchema,
   expenseSchema,
+  ignoreSchema,
   rangeSchema,
   ruleSchema,
   settingsSchema,
   signInSchema,
   subscriptionSchema,
 } from "../shared/schemas.ts";
+import {
+  type CaptureResult,
+  createKey,
+  getKeyStatus,
+  ignoreCapture,
+  isKey,
+  listCaptures,
+  noteResult,
+  removeKey,
+  saveCapture,
+} from "./captures.ts";
 import { latestRate, refreshRate } from "./rates.ts";
 import { logDueCharges, removeChargesAfter } from "./renewals.ts";
 import {
@@ -108,6 +123,39 @@ app.delete("/session", (c) => {
   return c.json({ ok: true });
 });
 
+const REPLIES: Record<Exclude<CaptureResult, "saved">, string> = {
+  repeat: "NoBroke already has this payment.",
+  ignored: "NoBroke skipped a message that was not a payment.",
+  unreadable: "NoBroke could not read this payment. Add it in the app.",
+  test: "NoBroke is connected.",
+  full: "NoBroke has too many payments waiting. Review some first.",
+};
+
+// For the iPhone shortcuts. The key can only add to the review list: it cannot read anything or sign in.
+// The reply is one plain sentence, ready to show as a notification.
+app.post("/capture", async (c) => {
+  const db = c.env.DB;
+  if (!(await isKey(db, c.req.header("authorization")))) throw fail(401, "This capture key does not work. Make a new one in Settings.");
+  const { text, shop, amount } = await body(c, captureInputSchema);
+  const now = Date.now();
+  const settings = await getSettings(db);
+  const today = todayIn(settings?.timeZone ?? "Asia/Dubai", new Date(now));
+  let result: CaptureResult;
+  let reply = "";
+  if (text.trim().toLowerCase() === "test") {
+    result = "test";
+  } else {
+    const fromBank = text.trim() !== "";
+    const reading = fromBank ? readBankText(text, today) : readWallet({ shop, amount }, settings?.spending ?? "AED", today);
+    result = reading.ok ? await saveCapture(db, fromBank ? "upi" : "wallet", reading.payment, now) : reading.reason;
+    if (reading.ok && result === "saved") {
+      reply = `${formatMoney(reading.payment)}${reading.payment.shop ? ` at ${reading.payment.shop}` : ""} is ready to review in NoBroke.`;
+    }
+  }
+  await noteResult(db, result, now);
+  return c.text(result === "saved" ? reply : REPLIES[result]);
+});
+
 // Everything below needs a session, including addresses that do not exist.
 app.use(async (c, next) => {
   if (!(await isValidSession(getCookie(c, COOKIE) ?? "", c.env.APP_PASSCODE, Date.now()))) {
@@ -136,13 +184,14 @@ async function catchUp(c: Context<App>) {
 
 app.get("/state", async (c) => {
   const { settings, today, rate } = await catchUp(c);
-  const [rules, subscriptions, expenses, owing] = await Promise.all([
+  const [rules, subscriptions, expenses, owing, captures] = await Promise.all([
     getRules(c.env.DB),
     listSubscriptions(c.env.DB),
     listExpenses(c.env.DB, addMonths(monthStart(today), -1), monthEnd(today)),
     listOwing(c.env.DB),
+    listCaptures(c.env.DB),
   ]);
-  return c.json({ settings, today, rate, rules, subscriptions, expenses, owing } satisfies AppState);
+  return c.json({ settings, today, rate, rules, subscriptions, expenses, owing, captures } satisfies AppState);
 });
 
 app.get("/expenses", async (c) => {
@@ -200,6 +249,19 @@ app.post("/batch", async (c) => {
     ...rules.map(({ word, category }) => saveRule(c.env.DB, word, category)),
   ];
   if (changes.length > 0) await c.env.DB.batch(changes);
+  return c.json({ ok: true });
+});
+
+app.put("/captures", async (c) => {
+  const { id, ignored } = await body(c, ignoreSchema);
+  await ignoreCapture(c.env.DB, id, ignored);
+  return c.json({ ok: true });
+});
+
+app.get("/capture-key", async (c) => c.json(await getKeyStatus(c.env.DB)));
+app.post("/capture-key", async (c) => c.json({ key: await createKey(c.env.DB, Date.now()) }));
+app.delete("/capture-key", async (c) => {
+  await removeKey(c.env.DB);
   return c.json({ ok: true });
 });
 

@@ -22,6 +22,11 @@ describe("sign-in", () => {
     ["PUT", "/settings"],
     ["PUT", "/rules"],
     ["GET", "/backup"],
+    ["PUT", "/captures"],
+    ["GET", "/capture-key"],
+    ["POST", "/capture-key"],
+    ["DELETE", "/capture-key"],
+    ["POST", "/capture"],
     ["POST", "/batch"],
     ["GET", "/nothing-here"],
   ])("refuses %s %s when signed out", async (method, path) => {

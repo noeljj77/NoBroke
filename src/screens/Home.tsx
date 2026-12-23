@@ -7,13 +7,16 @@ import { compareMonths, type SafeToSpend, spending, stillOwed, totalSpent } from
 import { useWallet } from "../data/wallet.ts";
 import { Amount, Choice, IconButton } from "../ui/bits.tsx";
 import { ExpenseRow } from "../ui/ExpenseRow.tsx";
+import type { Draft } from "../ui/ExpenseSheet.tsx";
 import { InstallGuide } from "../ui/InstallGuide.tsx";
+import { Review } from "../ui/Review.tsx";
 import { inMonth, longDay, placeName, shortDay, zoneOf } from "../ui/text.ts";
 
 const heading = "text-sm font-semibold text-soft";
 
-export function Home({ safe, onOpen, onSettings, onExpenses }: {
+export function Home({ safe, onForm, onOpen, onSettings, onExpenses }: {
   safe: SafeToSpend;
+  onForm: (draft: Draft) => void;
   onOpen: (expense: Expense) => void;
   onSettings: () => void;
   onExpenses: () => void;
@@ -53,6 +56,7 @@ export function Home({ safe, onOpen, onSettings, onExpenses }: {
       {!wallet.isDemo && <InstallGuide />}
       <SafeTile safe={safe} currency={home} onSettings={onSettings} />
       <MonthTile month={month} />
+      <Review onForm={onForm} />
 
       {settings.twoCurrencies && (
         <section className="tile col-span-full flex items-center justify-between gap-4 py-3!">

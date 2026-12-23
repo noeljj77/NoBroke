@@ -1,7 +1,7 @@
 import { type Category, guessCategory } from "../../shared/categories.ts";
 import { addDays, addMonths, type Day, monthEnd, monthStart, parts } from "../../shared/dates.ts";
 import type { Currency } from "../../shared/money.ts";
-import type { AppState, Expense, Settings, Subscription } from "../../shared/schemas.ts";
+import type { AppState, Capture, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { type Backend, NOTHING_TO_SYNC } from "./api.ts";
 
 const TODAY: Day = "2026-12-18";
@@ -125,10 +125,19 @@ function sampleSubscriptions(): Subscription[] {
   ];
 }
 
+function sampleCaptures(): Capture[] {
+  return [
+    { id: "cap-sample-1", source: "wallet", amount: 3150, currency: "AED", shop: "Corner Grill", toPerson: false, paidOn: TODAY, last: { note: "Corner Grill", category: "Food" } },
+    { id: "cap-sample-2", source: "upi", amount: 45000, currency: "INR", shop: "Ravi K", toPerson: true, paidOn: "2026-12-10", last: null },
+  ];
+}
+
 /** Made-up data held in memory. Nothing here ever reaches the API. */
 export function createDemo(): Backend {
   const expenses = new Map(sampleExpenses().map((e) => [e.id, e]));
   const subscriptions = new Map(sampleSubscriptions().map((s) => [s.id, s]));
+  const captures = new Map(sampleCaptures().map((c) => [c.id, c]));
+  const ignored = new Set<string>();
   const rules: Record<string, Category> = {};
   let settings: Settings = {
     name: "Sam",
@@ -164,6 +173,7 @@ export function createDemo(): Backend {
         subscriptions: [...subscriptions.values()].filter((s) => !s.deleted),
         expenses: between(addMonths(monthStart(TODAY), -1), monthEnd(TODAY)),
         owing: all.filter((e) => owed.has(e.id) || (e.refundOf !== null && owed.has(e.refundOf))),
+        captures: [...captures.values()].filter((c) => !ignored.has(c.id) && (expenses.get(c.id)?.deleted ?? true)),
       } satisfies AppState;
     },
     range: async (from, to) => between(from, to),
@@ -187,6 +197,12 @@ export function createDemo(): Backend {
     saveRule: async (word, category) => {
       rules[word] = category;
     },
+    ignoreCapture: async (id, ignore) => {
+      if (ignore) ignored.add(id);
+      else ignored.delete(id);
+    },
+    // Settings hides this in the demo, since there is nowhere to send anything.
+    captureKey: { status: async () => null, create: async () => "", remove: async () => undefined },
     signOut: async () => undefined,
   };
 }
