@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
 import type { Settings } from "../../shared/schemas.ts";
 import { signIn } from "../data/api.ts";
+import { InstallGuide } from "../ui/InstallGuide.tsx";
 import { CURRENCY_NAMES, zoneOf } from "../ui/text.ts";
 
 const page = "mx-auto grid min-h-dvh w-full max-w-md content-center gap-6 px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)]";
@@ -43,6 +44,7 @@ export function SignIn({ onSignedIn, onDemo }: { onSignedIn: () => void; onDemo:
       <button type="button" className="btn-text justify-self-start" onClick={onDemo}>
         Try it with sample data
       </button>
+      <InstallGuide />
     </main>
   );
 }

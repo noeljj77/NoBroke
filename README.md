@@ -9,9 +9,10 @@ What works so far:
 - Record refunds, and money friends owe you
 - Spread a big one-off over the month, or leave it out
 - Search, edit, undo, back up and restore
+- Install it on an iPhone, open it with no signal, and add expenses that sync later
 - Try it all with sample data from the sign-in screen
 
-Installing on iPhone, offline use and subscriptions come next.
+Automatic capture of UPI and Apple Pay payments comes next, then subscriptions.
 
 ## Run it locally
 
@@ -33,7 +34,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npx playwright install webkit
+npx playwright install webkit chromium
 npm run test:e2e
 ```
 

@@ -8,6 +8,14 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
   use: { actionTimeout: 5000, baseURL: "http://localhost:4180", browserName: "webkit", trace: "retain-on-failure", ...phone },
+  // A service worker would answer before the replies these tests fake, so only "installed" has one.
+  projects: [
+    { name: "app", testMatch: /(real|demo)\.test\.ts/, use: { serviceWorkers: "block" } },
+    // These share the first test's database, so they wait for it to finish.
+    { name: "offline", testMatch: /offline\.test\.ts/, dependencies: ["app"], use: { serviceWorkers: "block" } },
+    // Playwright can only run service workers in Chromium.
+    { name: "installed", testMatch: /installed\.test\.ts/, dependencies: ["offline"], use: { browserName: "chromium" } },
+  ],
   webServer: {
     command: "node tests/e2e/serve.mjs",
     url: "http://localhost:4180",

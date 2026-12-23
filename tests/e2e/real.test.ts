@@ -49,6 +49,7 @@ test("set up, then add, correct, edit, delete and undo", async ({ page }) => {
     await page.getByLabel("Category").selectOption("Health");
     await page.getByRole("button", { name: "Save expense" }).click();
     await expect(row(page, "zumba")).toContainText("Health");
+    await expect(page.getByText("Saved AED 30 for zumba")).toBeVisible();
     await page.reload();
     await page.getByLabel("Add an expense").fill("35 zumba");
     await expect(page.getByLabel("Category")).toHaveValue("Health");
@@ -114,7 +115,7 @@ test("set up, then add, correct, edit, delete and undo", async ({ page }) => {
     await expect(page.getByLabel("Add an expense")).toHaveValue("15 chai");
     await page.unroute("**/api/expenses");
 
-    await page.route("**/api/expenses", (route) => route.fulfill({ status: 503, json: { error: "Try again soon." } }));
+    await page.route("**/api/expenses", (route) => route.fulfill({ status: 400, json: { error: "Try again soon." } }));
     await page.getByRole("button", { name: "Save expense" }).click();
     await expect(page.getByText("Try again soon.")).toBeVisible();
     await expect(page.getByLabel("Add an expense")).toHaveValue("15 chai");
@@ -141,5 +142,5 @@ test("set up, then add, correct, edit, delete and undo", async ({ page }) => {
   });
 
   // The browser logs the refused passcode and the signed-out checks, and the save made to fail. Nothing else may go wrong.
-  expect(problems.filter((text) => !/\b(401|503)\b/.test(text))).toEqual([]);
+  expect(problems.filter((text) => !/\b(401|400)\b/.test(text))).toEqual([]);
 });

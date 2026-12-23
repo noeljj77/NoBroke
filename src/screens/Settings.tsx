@@ -55,7 +55,7 @@ function SavedField(props: {
 export function SettingsScreen() {
   const wallet = useWallet();
   const { settings, marketRate, rate } = wallet;
-  const [sheet, setSheet] = useState<"backup" | "reprice" | null>(null);
+  const [sheet, setSheet] = useState<"backup" | "reprice" | "leave" | null>(null);
   const budgetCurrency = settings.budget?.currency ?? settings.home;
   const set = (change: Partial<typeof settings>) => void wallet.saveSettings({ ...settings, ...change });
 
@@ -159,12 +159,13 @@ export function SettingsScreen() {
 
       <Group title={wallet.isDemo ? "Sample data" : "This device"}>
         <p className="text-soft">{wallet.isDemo ? "These numbers are made up, and changes disappear when you leave." : "You stay signed in for 90 days."}</p>
-        <button type="button" className="btn justify-self-start" onClick={() => void wallet.signOut()}>
+        <button type="button" className="btn justify-self-start" onClick={() => (wallet.sync.waiting.size > 0 ? setSheet("leave") : void wallet.signOut())}>
           {wallet.isDemo ? "Leave the sample" : "Sign out"}
         </button>
       </Group>
 
       {sheet === "backup" && <BackupSheet onClose={() => setSheet(null)} />}
+      {sheet === "leave" && <LeaveSheet onClose={() => setSheet(null)} />}
       {sheet === "reprice" && <RepriceSheet onClose={() => setSheet(null)} />}
     </div>
   );
@@ -262,6 +263,40 @@ function Import() {
       {busy ? "Bringing it in" : "Bring in a backup"}
       <input type="file" accept="application/json,.json" disabled={busy} onChange={(e) => void read(e)} className="absolute inset-0 cursor-pointer opacity-0" />
     </label>
+  );
+}
+
+function LeaveSheet({ onClose }: { onClose: () => void }) {
+  const wallet = useWallet();
+  const [busy, setBusy] = useState(false);
+  const count = wallet.sync.waiting.size;
+  async function sync() {
+    setBusy(true);
+    try {
+      await wallet.refresh();
+    } catch (error) {
+      wallet.failed(error);
+    }
+    setBusy(false);
+  }
+  return (
+    <Sheet title="Sign out?" onClose={onClose}>
+      <div className="grid gap-4">
+        <p>
+          {count === 0
+            ? "Everything has synced. It's safe to sign out."
+            : `${count} ${count === 1 ? "change has" : "changes have"} not synced yet. Signing out now deletes ${count === 1 ? "it" : "them"} from this device for good.`}
+        </p>
+        {count > 0 && (
+          <button type="button" className="btn-main min-h-12" disabled={busy} onClick={() => void sync()}>
+            {busy ? "Syncing" : "Sync first"}
+          </button>
+        )}
+        <button type="button" className="btn min-h-12" disabled={busy} onClick={() => void wallet.signOut()}>
+          {count > 0 ? "Sign out and delete" : "Sign out"}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

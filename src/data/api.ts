@@ -3,10 +3,25 @@ import type { Category } from "../../shared/categories.ts";
 import type { Day } from "../../shared/dates.ts";
 import type { AppState, Batch, Expense, Settings } from "../../shared/schemas.ts";
 
+export interface SyncStatus {
+  /** IDs of expenses, and other changes, that have not reached the server. */
+  waiting: ReadonlySet<string>;
+  offline: boolean;
+}
+
+/** For storage that never has anything to sync. */
+export const NOTHING_TO_SYNC = (() => {
+  const status: SyncStatus = { waiting: new Set(), offline: false };
+  return { get: () => status, subscribe: () => () => undefined };
+})();
+
 /** What the screens need from storage. The real API and the demo both provide it. */
 export interface Backend {
   /** Set in the demo, where every day is the same day. */
   fixedToday: Day | null;
+  sync: { get: () => SyncStatus; subscribe: (listener: () => void) => () => void };
+  /** What this device remembers, for opening straight away. */
+  cached(): Promise<AppState | null>;
   load(): Promise<AppState>;
   range(from: Day, to: Day): Promise<Expense[]>;
   backup(): Promise<Backup>;
@@ -31,6 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     response = await fetch(`/api${path}`, {
       method,
+      signal: AbortSignal.timeout(15_000),
       ...(body !== undefined && {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -51,6 +67,8 @@ export const signIn = (passcode: string) => request<unknown>("POST", "/session",
 
 export const api: Backend = {
   fixedToday: null,
+  sync: NOTHING_TO_SYNC,
+  cached: async () => null,
   load: () => request("GET", "/state"),
   range: (from, to) => request("GET", `/expenses?from=${from}&to=${to}`),
   backup: () => request("GET", "/backup"),

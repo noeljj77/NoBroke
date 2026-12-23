@@ -3,8 +3,10 @@ import { monthOf } from "../shared/dates.ts";
 import { stillToCharge } from "../shared/renewals.ts";
 import type { AppState, Expense } from "../shared/schemas.ts";
 import { safeToSpend } from "../shared/stats.ts";
-import { api, ApiError, type Backend } from "./data/api.ts";
+import { ApiError, type Backend } from "./data/api.ts";
 import { createDemo } from "./data/demo.ts";
+import { useUpdate } from "./data/install.ts";
+import { createSynced } from "./data/synced.ts";
 import { useWallet, useWalletState, WalletContext } from "./data/wallet.ts";
 import { Expenses } from "./screens/Expenses.tsx";
 import { Home } from "./screens/Home.tsx";
@@ -16,6 +18,8 @@ import { QuickAdd } from "./ui/QuickAdd.tsx";
 import { inMonth } from "./ui/text.ts";
 import { useKeyboardSpace } from "./ui/useKeyboardSpace.ts";
 
+const synced = createSynced();
+
 type Stage =
   | { name: "loading" }
   | { name: "signed-out" }
@@ -26,31 +30,36 @@ export function App() {
   const [stage, setStage] = useState<Stage>({ name: "loading" });
   const open = useCallback(
     (backend: Backend) =>
-      backend.load().then(
-        (first) => setStage({ name: "open", backend, first }),
-        (error: unknown) =>
-          setStage(
-            error instanceof ApiError && error.status === 401
-              ? { name: "signed-out" }
-              : { name: "problem", message: error instanceof Error ? error.message : "Something went wrong." },
-          ),
-      ),
+      // What this device remembers comes first, so the app opens at once.
+      backend
+        .cached()
+        .catch(() => null)
+        .then((saved) => saved ?? backend.load())
+        .then(
+          (first) => setStage({ name: "open", backend, first }),
+          (error: unknown) =>
+            setStage(
+              error instanceof ApiError && error.status === 401
+                ? { name: "signed-out" }
+                : { name: "problem", message: error instanceof Error ? error.message : "Something went wrong." },
+            ),
+        ),
     [],
   );
   const signedOut = useCallback(() => setStage({ name: "signed-out" }), []);
-  useEffect(() => void open(api), [open]);
+  useEffect(() => void open(synced), [open]);
 
   switch (stage.name) {
     case "loading":
       return <p className="sr-only" role="status">Opening NoBroke</p>;
     case "signed-out":
-      return <SignIn onSignedIn={() => void open(api)} onDemo={() => void open(createDemo())} />;
+      return <SignIn onSignedIn={() => void open(synced)} onDemo={() => void open(createDemo())} />;
     case "problem":
       return (
         <main className="mx-auto grid min-h-dvh max-w-md content-center gap-5 p-6">
           <h1 className="text-3xl font-bold">NoBroke could not open</h1>
           <p>{stage.message}</p>
-          <button type="button" className="btn-main justify-self-start" onClick={() => void open(api)}>
+          <button type="button" className="btn-main justify-self-start" onClick={() => void open(synced)}>
             Try again
           </button>
         </main>
@@ -85,6 +94,7 @@ function Main() {
   const [tab, setTab] = useState<Tab>(readTab);
   const [sheet, setSheet] = useState<{ key: number; editing?: Expense; start?: Draft } | null>(null);
   const typing = useKeyboardSpace();
+  const update = useUpdate();
 
   useEffect(() => {
     const onHash = () => {
@@ -136,6 +146,19 @@ function Main() {
         <main
           className={`px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-8 ${tab === "settings" ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]" : "pb-[calc(env(safe-area-inset-bottom)+12.5rem)] lg:pb-4"}`}
         >
+          {update && (
+            <div role="status" className="tile mb-3 flex items-center justify-between gap-4 py-3!">
+              <p>Update ready</p>
+              <button type="button" className="btn-main" onClick={update}>
+                Refresh
+              </button>
+            </div>
+          )}
+          {wallet.sync.offline && (
+            <p role="status" className="mb-3 text-sm text-soft">
+              You&apos;re offline. {wallet.sync.waiting.size > 0 ? "Your changes are saved here and will sync later." : "You can still add expenses."}
+            </p>
+          )}
           {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
           {tab === "home" && <Home safe={safe} onOpen={edit} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
           {tab === "expenses" && <Expenses onOpen={edit} />}

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Category } from "../../shared/categories.ts";
 import { addMonths, type Day, monthEnd, monthOf, monthStart, todayIn } from "../../shared/dates.ts";
 import { type AppState, BATCH_SIZE, type Batch, type Expense, type Settings } from "../../shared/schemas.ts";
@@ -18,7 +18,17 @@ export const stamp = (previous = 0) => Math.max(Date.now(), previous + 1);
 const twoMonths = (today: Day) => [monthOf(today), monthOf(addMonths(monthStart(today), -1))];
 const byId = (list: Expense[]) => new Map(list.map((e) => [e.id, e]));
 
+/** Adds loaded expenses without undoing changes that have not synced yet. */
+function keepNewest(now: Map<string, Expense>, loaded: Expense[]) {
+  const next = new Map(now);
+  for (const expense of loaded) {
+    if ((now.get(expense.id)?.updatedAt ?? 0) <= expense.updatedAt) next.set(expense.id, expense);
+  }
+  return next;
+}
+
 export function useWalletState(backend: Backend, first: AppState, onSignedOut: () => void) {
+  const sync = useSyncExternalStore(backend.sync.subscribe, backend.sync.get);
   const [state, setState] = useState(first);
   const [expenses, setExpenses] = useState(() => byId([...first.owing, ...first.expenses]));
   const [months, setMonths] = useState<ReadonlySet<string> | "all">(() => new Set(twoMonths(first.today)));
@@ -55,15 +65,23 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
       setToday(todayIn(timeZone));
+      // This also sends anything waiting. iOS cannot do that while the app is closed.
       refresh().catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 401) onSignedOut();
       });
     };
-    const timer = setInterval(() => setToday(todayIn(timeZone)), 30_000);
+    // What is on screen may be from this device's memory, so check it straight away.
+    onReturn();
+    const timer = setInterval(() => {
+      setToday(todayIn(timeZone));
+      if (backend.sync.get().waiting.size > 0) onReturn();
+    }, 30_000);
     document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("online", onReturn);
     };
   }, [backend, timeZone, refresh, onSignedOut]);
 
@@ -71,7 +89,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     async (month: string) => {
       const day = `${month}-01`;
       const list = await backend.range(day, monthEnd(day));
-      setExpenses((now) => new Map([...now, ...byId(list)]));
+      setExpenses((now) => keepNewest(now, list));
       setMonths((now) => (now === "all" ? now : new Set([...now, month])));
     },
     [backend],
@@ -79,7 +97,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
 
   const needEverything = useCallback(async () => {
     const list = await backend.range("2000-01-01", "9999-12-31");
-    setExpenses((now) => new Map([...now, ...byId(list)]));
+    setExpenses((now) => keepNewest(now, list));
     setMonths("all");
   }, [backend]);
 
@@ -88,6 +106,8 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
   /** Shows the change at once, and puts things back if it could not be saved. */
   const save = useCallback(
     async (expense: Expense, previous?: Expense): Promise<boolean> => {
+      // An older message's Undo must never be tapped by mistake for this change.
+      setToast(null);
       put(expense);
       try {
         put(await backend.saveExpense(expense));
@@ -180,6 +200,9 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     [backend, refresh],
   );
 
+  /** For the end of a "Saved" message, when it is only on this device so far. */
+  const syncNote = (id: string) => (backend.sync.get().waiting.has(id) ? ", waiting to sync" : "");
+
   const signOut = useCallback(async () => {
     try {
       await backend.signOut();
@@ -199,6 +222,8 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
 
   return {
     backend,
+    sync,
+    refresh,
     isDemo: backend.fixedToday !== null,
     settings: state.settings,
     marketRate: state.rate,
@@ -218,6 +243,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     remember,
     saveMany,
     signOut,
+    syncNote,
     toast,
     say,
     hideToast,

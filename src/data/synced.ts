@@ -1,0 +1,186 @@
+import type { Category } from "../../shared/categories.ts";
+import type { AppState, Expense, Settings } from "../../shared/schemas.ts";
+import { api, ApiError, type Backend, type SyncStatus } from "./api.ts";
+import { device } from "./device.ts";
+
+/** A change made on this device that the server has not confirmed yet. */
+type Change = { key: string; turn: number } & (
+  | { type: "expense"; value: Expense }
+  | { type: "settings"; value: Settings }
+  | { type: "rule"; value: { word: string; category: Category } }
+);
+type NewChange = Change extends infer C ? (C extends Change ? Omit<C, "key" | "turn"> : never) : never;
+
+const SNAPSHOT = "snapshot";
+const WAITING = "waiting:";
+/** How long a save may hold up the screen before it counts as waiting. */
+const PATIENCE = 2500;
+
+const keyOf = (change: NewChange) =>
+  WAITING + (change.type === "expense" ? `expense:${change.value.id}` : change.type === "rule" ? `rule:${change.value.word}` : "settings");
+
+/** Puts changes on top of saved data. For expenses, the newest version wins. */
+export function applyChanges(state: AppState, changes: (NewChange | Change)[]): AppState {
+  const expenses = new Map([...state.owing, ...state.expenses].map((e) => [e.id, e]));
+  let { settings, rules } = state;
+  for (const change of changes) {
+    if (change.type === "settings") settings = change.value;
+    else if (change.type === "rule") rules = { ...rules, [change.value.word]: change.value.category };
+    else if ((expenses.get(change.value.id)?.updatedAt ?? 0) < change.value.updatedAt) expenses.set(change.value.id, change.value);
+  }
+  return { ...state, settings, rules, expenses: [...expenses.values()] };
+}
+
+const send = (change: Change) => {
+  if (change.type === "expense") return api.saveExpense(change.value);
+  if (change.type === "settings") return api.saveSettings(change.value);
+  return api.saveRule(change.value.word, change.value.category);
+};
+
+const isRefusal = (error: unknown) => error instanceof ApiError && [400, 413, 415].includes(error.status);
+const isSignedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
+const inTurn = (changes: Change[]) => changes.sort((a, b) => a.turn - b.turn);
+const waitingChanges = async () => inTurn(await device.list<Change>(WAITING));
+
+/**
+ * The API, with this device's storage in front of it. Every change is written
+ * to the device first, then sent. IDs are made here, so sending one twice is harmless.
+ */
+export function createSynced(): Backend {
+  let status: SyncStatus = { waiting: new Set(), offline: false };
+  const listeners = new Set<() => void>();
+  let turn = Date.now();
+  /** The newest change for each key this session, noted before anything slow happens. */
+  const recent = new Map<string, Change>();
+  let writing: Promise<unknown> = Promise.resolve();
+  let sending: Promise<Map<string, unknown>> | null = null;
+  let sendAgain = false;
+  let loading: Promise<AppState> | null = null;
+
+  async function report(offline = status.offline) {
+    const waiting = new Set((await waitingChanges()).map((c) => (c.type === "expense" ? c.value.id : c.key)));
+    status = { waiting, offline };
+    for (const listener of listeners) listener();
+  }
+
+  async function sendAll(): Promise<Map<string, unknown>> {
+    const refused = new Map<string, unknown>();
+    do {
+      sendAgain = false;
+      for (const change of await waitingChanges()) {
+        try {
+          await send(change);
+        } catch (error) {
+          if (!isRefusal(error)) throw error;
+          // The server will never take this one. Keep it here, and let the others through.
+          refused.set(change.key, error);
+          continue;
+        }
+        const saved = await device.get<AppState>(SNAPSHOT);
+        if (saved) await device.set(SNAPSHOT, applyChanges(saved, [change]));
+        // It may have been changed again while it was being sent.
+        if ((await device.get<Change>(change.key))?.turn === change.turn) await device.remove(change.key);
+      }
+    } while (sendAgain);
+    return refused;
+  }
+
+  function flush(): Promise<Map<string, unknown>> {
+    if (sending) {
+      sendAgain = true;
+      return sending;
+    }
+    sending = sendAll().finally(() => {
+      sending = null;
+    });
+    return sending;
+  }
+
+  async function save(details: NewChange): Promise<void> {
+    turn += 1;
+    const change = { ...details, key: keyOf(details), turn } as Change;
+    recent.set(change.key, change);
+    writing = device.set(change.key, change);
+    await writing;
+    const sent = flush().then(
+      async (refused) => {
+        await report(false);
+        return refused.get(change.key);
+      },
+      async (error: unknown) => {
+        await report(!isSignedOut(error));
+        return isSignedOut(error) ? error : undefined;
+      },
+    );
+    const problem = await Promise.race([sent, new Promise<undefined>((resolve) => setTimeout(resolve, PATIENCE))]);
+    await report();
+    if (problem === undefined) return;
+    if (isRefusal(problem)) {
+      if (recent.get(change.key) === change) recent.delete(change.key);
+      await device.remove(change.key);
+      await report();
+    }
+    throw problem;
+  }
+
+  async function load(): Promise<AppState> {
+    // Everything up to here is sent before asking, so the answer includes it.
+    // Anything he changes while waiting is newer than the answer, and goes on top.
+    const start = turn;
+    const since = () => [...recent.values()].filter((change) => change.turn > start);
+    try {
+      await writing;
+      await flush();
+      const fresh = await api.load();
+      await device.set(SNAPSHOT, applyChanges(fresh, since()));
+      const waiting = await waitingChanges();
+      await report(false);
+      // Nothing may be awaited after this line, or a change made meanwhile would be lost.
+      return applyChanges(fresh, inTurn([...waiting, ...since()]));
+    } catch (error) {
+      // Signed out from elsewhere: hide what was saved here, but keep what has not been sent.
+      if (isSignedOut(error)) await device.remove(SNAPSHOT);
+      await report(!isSignedOut(error));
+      throw error;
+    }
+  }
+
+  return {
+    ...api,
+    sync: {
+      get: () => status,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+    cached: async () => {
+      const saved = await device.get<AppState>(SNAPSHOT);
+      if (!saved) return null;
+      await report();
+      return applyChanges(saved, await waitingChanges());
+    },
+    load: () => {
+      loading ??= load().finally(() => {
+        loading = null;
+      });
+      return loading;
+    },
+    backup: async () => {
+      await flush();
+      return api.backup();
+    },
+    saveExpense: async (value) => {
+      await save({ type: "expense", value });
+      return value;
+    },
+    saveSettings: (value) => save({ type: "settings", value }),
+    saveRule: (word, category) => save({ type: "rule", value: { word, category } }),
+    signOut: async () => {
+      await api.signOut();
+      recent.clear();
+      await device.clear();
+      await report(false);
+    },
+  };
+}

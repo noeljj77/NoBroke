@@ -71,7 +71,7 @@ export function QuickAdd({ share, onForm }: {
     const big =
       saved.kind === "spend" && saved.spentOn === today && share !== null && share > 0 &&
       convert(saved, settings.home, rate) > share * 2;
-    wallet.say(`Saved ${formatMoney(saved)}${saved.note ? ` for ${saved.note}` : ""}`, [
+    wallet.say(`Saved ${formatMoney(saved)}${saved.note ? ` for ${saved.note}` : ""}${wallet.syncNote(saved.id)}`, [
       ...(big ? [{ label: "Spread over month", run: () => void wallet.change(saved, { pace: "spread" }) }] : []),
       { label: "Undo", run: () => void wallet.remove(saved, "Removed") },
     ]);
@@ -83,6 +83,8 @@ export function QuickAdd({ share, onForm }: {
     if (!result.ok || saving) return;
     const { kind, amount, currency, note, day } = result;
     const category = picked ?? result.category;
+    const word = picked && picked !== guessCategory(note, rules) ? wordToRemember(note, rules) : null;
+    if (word && picked) void wallet.remember(word, picked);
     // Clear the box first, so the next expense can be typed while this one saves.
     reset();
     if (!(await save({ kind, amount, currency, note, category, spentOn: day }))) {
@@ -90,8 +92,6 @@ export function QuickAdd({ share, onForm }: {
       setPicked((now) => now ?? picked);
       return;
     }
-    const word = picked && picked !== guessCategory(note, rules) ? wordToRemember(note, rules) : null;
-    if (word && picked) void wallet.remember(word, picked);
   }
 
   return (

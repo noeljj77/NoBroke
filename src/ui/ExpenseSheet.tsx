@@ -50,6 +50,8 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
     if (owedMinor > minor) return setProblem("You can't get back more than you paid.");
     if (!spentOn) return setProblem("Pick a date.");
     setSaving(true);
+    const word = kind === "spend" && picked && picked !== guessCategory(note, wallet.rules) ? wordToRemember(note, wallet.rules) : null;
+    if (word && picked) void wallet.remember(word, picked);
     const details = {
       kind,
       amount: minor,
@@ -66,8 +68,6 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
     const saved = editing ? await wallet.change(editing, details) : await wallet.add(details);
     setSaving(false);
     if (!saved) return;
-    const word = kind === "spend" && picked && picked !== guessCategory(note, wallet.rules) ? wordToRemember(note, wallet.rules) : null;
-    if (word && picked) void wallet.remember(word, picked);
     wallet.say(editing ? "Changes saved" : `Saved the ${TITLES[kind]}`);
     onClose();
   }

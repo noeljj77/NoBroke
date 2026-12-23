@@ -2,7 +2,7 @@ import { type Category, guessCategory } from "../../shared/categories.ts";
 import { addDays, addMonths, type Day, monthEnd, monthStart, parts } from "../../shared/dates.ts";
 import type { Currency } from "../../shared/money.ts";
 import type { AppState, Expense, Settings, Subscription } from "../../shared/schemas.ts";
-import type { Backend } from "./api.ts";
+import { type Backend, NOTHING_TO_SYNC } from "./api.ts";
 
 const TODAY: Day = "2026-12-18";
 const RATE = 25.27;
@@ -151,6 +151,8 @@ export function createDemo(): Backend {
 
   return {
     fixedToday: TODAY,
+    sync: NOTHING_TO_SYNC,
+    cached: async () => null,
     load: async () => {
       const all = between("2000-01-01", "9999-12-31");
       const owed = new Set(all.filter((e) => e.owed > 0).map((e) => e.id));

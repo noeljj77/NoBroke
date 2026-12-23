@@ -7,6 +7,7 @@ import { compareMonths, type SafeToSpend, spending, stillOwed, totalSpent } from
 import { useWallet } from "../data/wallet.ts";
 import { Amount, Choice, IconButton } from "../ui/bits.tsx";
 import { ExpenseRow } from "../ui/ExpenseRow.tsx";
+import { InstallGuide } from "../ui/InstallGuide.tsx";
 import { inMonth, longDay, placeName, shortDay, zoneOf } from "../ui/text.ts";
 
 const heading = "text-sm font-semibold text-soft";
@@ -32,10 +33,10 @@ export function Home({ safe, onOpen, onSettings, onExpenses }: {
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-      <header className="col-span-full flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">{longDay(today)}</h1>
+      <header className="col-span-full flex items-center justify-between gap-3">
+        <h1 className="text-lg font-bold leading-tight sm:text-xl">{longDay(today)}</h1>
         {settings.twoCurrencies && (
-          <div className="w-36">
+          <div className="w-28 shrink-0 sm:w-36">
             <Choice
               label="Show totals in"
               value={home}
@@ -49,6 +50,7 @@ export function Home({ safe, onOpen, onSettings, onExpenses }: {
         )}
       </header>
 
+      {!wallet.isDemo && <InstallGuide />}
       <SafeTile safe={safe} currency={home} onSettings={onSettings} />
       <MonthTile month={month} />
 
