@@ -129,6 +129,26 @@ test("adding can fail part-way or the app can close, and nothing is lost or doub
   await expect(sheet(page).getByText("5 new payments")).toBeVisible();
 });
 
+test("the import button stays put while Settings fills in", async ({ page }) => {
+  await openSignedIn(page);
+  await page.request.post("/api/capture-key");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("button", { name: "Turn it off" })).toBeVisible();
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/capture-key", async (route) => {
+    await answered;
+    await route.continue();
+  });
+  await page.reload();
+  const top = () => page.getByRole("button", { name: "Import a statement" }).evaluate((button) => button.getBoundingClientRect().top + scrollY);
+  await expect(page.getByRole("heading", { name: "Automatic payments" })).toBeVisible();
+  const before = await top();
+  answer();
+  await expect(page.getByRole("button", { name: "Turn it off" })).toBeVisible();
+  expect(await top()).toBe(before);
+});
+
 test("a payment that also came as a text is only counted once", async ({ page }) => {
   await openSignedIn(page);
   const { key } = (await (await page.request.post("/api/capture-key")).json()) as { key: string };

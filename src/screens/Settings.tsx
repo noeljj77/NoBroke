@@ -152,9 +152,6 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
         )}
       </Group>
 
-      {!wallet.isDemo && <Reminders />}
-      {!wallet.isDemo && <CaptureSetup />}
-
       <Group title="Bank statement">
         <p className="text-soft">Bring in past payments from a CSV or PDF, instead of typing them. NoBroke asks what each one was.</p>
         <button type="button" className="btn justify-self-start" onClick={onImport}>
@@ -169,6 +166,10 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
         </button>
         <Import />
       </Group>
+
+      {/* These grow when the server answers, so everything he might be about to tap is above them. */}
+      {!wallet.isDemo && <Reminders />}
+      {!wallet.isDemo && <CaptureSetup />}
 
       <Group title={wallet.isDemo ? "Sample data" : "This device"}>
         <p className="text-soft">{wallet.isDemo ? "These numbers are made up, and changes disappear when you leave or refresh." : "You stay signed in for 90 days."}</p>

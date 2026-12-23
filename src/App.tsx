@@ -192,8 +192,8 @@ function Main({ startImport }: { startImport: boolean }) {
         </ul>
       </nav>
 
-      <div className="mx-auto w-full max-w-5xl">
-        <main
+      <main className="mx-auto w-full max-w-5xl">
+        <div
           className={`px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-8 ${tab === "settings" ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]" : "pb-[calc(env(safe-area-inset-bottom)+12.5rem)] lg:pb-4"}`}
         >
           {update && (
@@ -227,7 +227,7 @@ function Main({ startImport }: { startImport: boolean }) {
           {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} />}
           {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}
           {tab === "settings" && <SettingsScreen onImport={() => setImporting(true)} />}
-        </main>
+        </div>
         {tab !== "settings" && (
           <div
             className={`fixed inset-x-0 z-20 border-t border-line bg-ink px-3 py-3 lg:sticky lg:bottom-0 lg:border-0 lg:px-6 lg:pb-6 ${typing ? "bottom-(--keyboard)" : "bottom-[calc(env(safe-area-inset-bottom)+3.5rem)]"}`}
@@ -242,7 +242,7 @@ function Main({ startImport }: { startImport: boolean }) {
             )}
           </div>
         )}
-      </div>
+      </main>
 
       {sheet && (
         <ExpenseSheet

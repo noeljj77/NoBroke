@@ -144,7 +144,7 @@ function Days({ wrapped, days, home }: { wrapped: Wrapped; days: NonNullable<Wra
     if (day === busiest.day) return "bg-marigold text-ink";
     if (spent[day]) return "bg-bar text-text";
     const over = day >= days.from && (wrapped.finished ? day <= days.to : day < days.to);
-    return over ? "border-2 border-text text-text" : "text-soft opacity-50";
+    return over ? "border-2 border-text text-text" : "text-soft";
   };
   return (
     <div className="flex h-full flex-col justify-center gap-6">

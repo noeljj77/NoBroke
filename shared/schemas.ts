@@ -5,6 +5,9 @@ import { CURRENCIES, MAX_AMOUNT } from "./money.ts";
 import { chargeId, CYCLES } from "./renewals.ts";
 import { PACES } from "./stats.ts";
 
+// Otherwise it tries building code from text, which the page's security rules block and report.
+z.config({ jitless: true });
+
 export const TIME_ZONES = ["Asia/Dubai", "Asia/Kolkata"] as const;
 
 const day = z.string().refine(isDay, "Use a real date, written as YYYY-MM-DD.");
