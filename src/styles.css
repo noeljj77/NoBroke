@@ -114,3 +114,10 @@ dialog.sheet::backdrop {
     opacity: 0;
   }
 }
+
+/* Safari drops a click if what was pressed disappears before the release, like "Waiting to sync" does.
+   Presses land on the button or link itself instead, which stays. */
+button > *,
+a > * {
+  pointer-events: none;
+}

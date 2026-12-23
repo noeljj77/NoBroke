@@ -106,3 +106,35 @@ test("one added and changed offline syncs, and can be deleted", async ({ page, c
   await expect(page.getByRole("heading", { name: "Subscriptions", level: 1 })).toBeVisible();
   await expect(row(page, "Offline example")).toHaveCount(0);
 });
+
+test("a press still counts when syncing finishes under it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/subscriptions", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await fill(page, "Press example", "12", inDays(9));
+  await save(page);
+  const pressed = row(page, "Press example");
+  await expect(pressed).toContainText("Waiting to sync");
+  await pressed.scrollIntoViewIfNeeded();
+  // The very words that are about to go.
+  const at = await pressed.evaluate((button) => {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.textContent?.includes("Waiting to sync")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      const box = range.getClientRects()[0];
+      if (box) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    throw new Error("The words are not there.");
+  });
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  release();
+  await expect(pressed).not.toContainText("Waiting to sync");
+  await page.mouse.up();
+  await expect(form(page)).toBeVisible();
+});
