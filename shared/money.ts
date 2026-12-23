@@ -1,0 +1,49 @@
+export const CURRENCIES = ["INR", "AED"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** An amount in whole minor units: paise for INR, fils for AED. */
+export interface Money {
+  amount: number;
+  currency: Currency;
+}
+
+/** Largest single amount accepted: one billion rupees or dirhams. */
+export const MAX_AMOUNT = 100_000_000_000;
+
+/**
+ * Turns typed digits such as "1,250.5" into minor units.
+ * Works on the text itself, so 1.005 never suffers from decimal rounding.
+ */
+export function toMinor(text: string): number | null {
+  const match = /^(\d*)(?:\.(\d*))?$/.exec(text.replaceAll(",", "").trim());
+  if (!match) return null;
+  const whole = match[1] ?? "";
+  const decimals = match[2] ?? "";
+  if (whole === "" && decimals === "") return null;
+  const cents = Number(decimals.slice(0, 2).padEnd(2, "0"));
+  const roundUp = Number(decimals[2] ?? "0") >= 5 ? 1 : 0;
+  return Number(whole || "0") * 100 + cents + roundUp;
+}
+
+/** Converts for display. `rate` is always rupees per dirham. */
+export function convert(money: Money, to: Currency, rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0) throw new RangeError("The rate must be above zero.");
+  if (money.currency === to) return money.amount;
+  return Math.round(to === "INR" ? money.amount * rate : money.amount / rate);
+}
+
+const grouping = {
+  INR: new Intl.NumberFormat("en-IN"),
+  AED: new Intl.NumberFormat("en-US"),
+};
+
+/** ₹1,23,456 or AED 1,234.50. Decimals appear only when there are some. */
+export function formatMoney({ amount, currency }: Money): string {
+  const size = Math.abs(amount);
+  const decimals = size % 100;
+  const digits =
+    grouping[currency].format(Math.floor(size / 100)) +
+    (decimals === 0 ? "" : `.${String(decimals).padStart(2, "0")}`);
+  const sign = amount < 0 ? "−" : "";
+  return currency === "INR" ? `${sign}₹${digits}` : `${sign}AED\u00a0${digits}`;
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.wrangler/
+*.tsbuildinfo
+.env*
+.dev.vars*
+!.dev.vars.example
+coverage/
+playwright-report/
+test-results/
+nobroke-export*
+worker/worker-configuration.d.ts
