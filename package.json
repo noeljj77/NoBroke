@@ -8,13 +8,14 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && vite build --mode demo",
     "typecheck": "npm run types && tsc -b",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy:demo": "npm run build && node scripts/deploy-demo.mjs",
     "types": "wrangler types worker/worker-configuration.d.ts",
     "db:local": "wrangler d1 migrations apply DB --local"
   },

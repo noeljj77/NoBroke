@@ -21,10 +21,8 @@ export default defineConfig({
     // Playwright can only run service workers in Chromium. These restart the server, so nothing else may be running.
     { name: "installed", testMatch: /installed\.test\.ts/, dependencies: ["capture", "demo"], use: { browserName: "chromium" } },
   ],
-  webServer: {
-    command: "node tests/e2e/serve.mjs",
-    url: "http://localhost:4180",
-    timeout: 60_000,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    { command: "node tests/e2e/serve.mjs", url: "http://localhost:4180", timeout: 60_000, reuseExistingServer: false },
+    { command: "npx wrangler dev --config tests/e2e/demo.jsonc --port 4181", url: "http://localhost:4181", timeout: 60_000, reuseExistingServer: false },
+  ],
 });

@@ -39,6 +39,9 @@ function serviceWorker(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare(), serviceWorker()],
-});
+// `--mode demo` builds only the pages, with made-up data and no server, for the public demo.
+export default defineConfig(({ mode }) =>
+  mode === "demo"
+    ? { plugins: [react(), tailwindcss()], build: { outDir: "dist/demo" } }
+    : { plugins: [react(), tailwindcss(), cloudflare(), serviceWorker()] },
+);

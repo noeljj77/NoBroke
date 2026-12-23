@@ -5,6 +5,9 @@ import { chargeId, chargesUntil } from "../../shared/renewals.ts";
 import type { AppState, Capture, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { type Backend, NOTHING_TO_SYNC } from "./api.ts";
 
+/** True in the public demo, which has no server and opens straight into the sample. */
+export const ONLY_DEMO = import.meta.env.MODE === "demo";
+
 const TODAY: Day = "2026-12-18";
 const RATE = 25.27;
 

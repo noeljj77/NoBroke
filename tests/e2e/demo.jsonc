@@ -1,0 +1,6 @@
+{
+  // Serves the public demo for the tests, with only its files.
+  "name": "nobroke-demo-test",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../../dist/demo" }
+}

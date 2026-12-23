@@ -4,7 +4,7 @@ import { stillToCharge } from "../shared/renewals.ts";
 import type { AppState, Expense, Settings, Subscription } from "../shared/schemas.ts";
 import { safeToSpend } from "../shared/stats.ts";
 import { ApiError, type Backend } from "./data/api.ts";
-import { createDemo } from "./data/demo.ts";
+import { createDemo, ONLY_DEMO } from "./data/demo.ts";
 import { useUpdate } from "./data/install.ts";
 import { renewReminders } from "./data/reminders.ts";
 import { createSynced } from "./data/synced.ts";
@@ -23,7 +23,7 @@ import { SubscriptionSheet } from "./ui/SubscriptionSheet.tsx";
 import { inMonth } from "./ui/text.ts";
 import { useKeyboardSpace } from "./ui/useKeyboardSpace.ts";
 
-const synced = createSynced();
+const synced = ONLY_DEMO ? createDemo() : createSynced();
 
 type Stage =
   | { name: "loading" }
@@ -51,7 +51,11 @@ export function App() {
         ),
     [],
   );
-  const signedOut = useCallback(() => setStage({ name: "signed-out" }), []);
+  const signedOut = useCallback(() => {
+    // The public demo has nothing to sign in to, so leaving it starts it again.
+    if (ONLY_DEMO) location.replace("/");
+    else setStage({ name: "signed-out" });
+  }, []);
   useEffect(() => void open(synced), [open]);
 
   switch (stage.name) {
@@ -205,7 +209,20 @@ function Main({ startImport }: { startImport: boolean }) {
               You&apos;re offline. {wallet.sync.waiting.size > 0 ? "Your changes are saved here and will sync later." : "You can still add expenses."}
             </p>
           )}
-          {wallet.isDemo && <p className="mb-3 text-sm text-soft">You&apos;re looking at sample data.</p>}
+          {wallet.isDemo && (
+            <p className="mb-3 text-sm text-soft">
+              You&apos;re looking at made-up data.
+              {ONLY_DEMO && (
+                <>
+                  {" "}
+                  Nothing you do here is saved.{" "}
+                  <a className="text-text underline underline-offset-4" href="https://github.com/noeljj77/NoBroke" target="_blank" rel="noreferrer">
+                    Run your own copy
+                  </a>
+                </>
+              )}
+            </p>
+          )}
           {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onWrapped={setStory} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
           {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} />}
           {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}

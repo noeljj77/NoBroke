@@ -1,6 +1,7 @@
 import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
 import { type Backup, backupSchema, toCsv, toRestore } from "../../shared/backup.ts";
 import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
+import { ONLY_DEMO } from "../data/demo.ts";
 import { stamp, useWallet } from "../data/wallet.ts";
 import { CaptureSetup } from "./CaptureSetup.tsx";
 import { Reminders } from "./Reminders.tsx";
@@ -170,9 +171,9 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
       </Group>
 
       <Group title={wallet.isDemo ? "Sample data" : "This device"}>
-        <p className="text-soft">{wallet.isDemo ? "These numbers are made up, and changes disappear when you leave." : "You stay signed in for 90 days."}</p>
+        <p className="text-soft">{wallet.isDemo ? "These numbers are made up, and changes disappear when you leave or refresh." : "You stay signed in for 90 days."}</p>
         <button type="button" className="btn justify-self-start" onClick={() => (wallet.sync.waiting.size > 0 ? setSheet("leave") : void wallet.signOut())}>
-          {wallet.isDemo ? "Leave the sample" : "Sign out"}
+          {ONLY_DEMO ? "Start again" : wallet.isDemo ? "Leave the sample" : "Sign out"}
         </button>
       </Group>
 

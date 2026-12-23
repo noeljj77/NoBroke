@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ONLY_DEMO } from "./demo.ts";
 
 let waiting: ServiceWorker | null = null;
 const listeners = new Set<() => void>();
@@ -9,7 +10,7 @@ const announce = (worker: ServiceWorker | null) => {
 
 /** Keeps the app on this device, and notices when a new version is ready. */
 export function startServiceWorker() {
-  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  if (!import.meta.env.PROD || ONLY_DEMO || !("serviceWorker" in navigator)) return;
   let refreshing = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (waiting && !refreshing) {
