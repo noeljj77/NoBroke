@@ -178,6 +178,11 @@ export function createDemo(): Backend {
       } satisfies AppState;
     },
     range: async (from, to) => between(from, to),
+    history: async (from, to) => ({
+      expenses: [...expenses.values()].filter((e) => e.spentOn >= from && e.spentOn <= to),
+      ignored: [...ignored],
+      rates: [{ day: TODAY, rate: RATE }],
+    }),
     backup: async () => ({
       app: "nobroke",
       version: 1,

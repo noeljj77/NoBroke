@@ -1,6 +1,7 @@
 import type { Backup } from "../../shared/backup.ts";
 import type { Category } from "../../shared/categories.ts";
 import type { Day } from "../../shared/dates.ts";
+import type { History } from "../../shared/import.ts";
 import type { AppState, Batch, Expense, PushDevice, Settings, Subscription } from "../../shared/schemas.ts";
 
 export interface CaptureStatus {
@@ -30,6 +31,8 @@ export interface Backend {
   cached(): Promise<AppState | null>;
   load(): Promise<AppState>;
   range(from: Day, to: Day): Promise<Expense[]>;
+  /** What is already here around these dates, for comparing with a bank statement. */
+  history(from: Day, to: Day): Promise<History>;
   backup(): Promise<Backup>;
   saveExpense(expense: Expense): Promise<Expense>;
   saveSubscription(subscription: Subscription): Promise<Subscription>;
@@ -91,6 +94,7 @@ export const api: Backend = {
   cached: async () => null,
   load: () => request("GET", "/state"),
   range: (from, to) => request("GET", `/expenses?from=${from}&to=${to}`),
+  history: (from, to) => request("GET", `/history?from=${from}&to=${to}`),
   backup: () => request("GET", "/backup"),
   saveExpense: (expense) => request("PUT", "/expenses", expense),
   saveSubscription: (subscription) => request("PUT", "/subscriptions", subscription),

@@ -13,6 +13,9 @@ export interface MarketRate {
 export const latestRate = (db: D1Database) =>
   db.prepare("SELECT rate, day FROM market_rates ORDER BY day DESC LIMIT 1").first<MarketRate>();
 
+export const listRates = async (db: D1Database): Promise<MarketRate[]> =>
+  (await db.prepare("SELECT day, rate FROM market_rates ORDER BY day").all<MarketRate>()).results;
+
 /** Asks the source at most twice a day. If it fails, the last saved rate stays in use. */
 export async function refreshRate(db: D1Database, today: Day, hasRate: boolean, now: number): Promise<void> {
   // Claiming the check first means two devices opening together ask only once.

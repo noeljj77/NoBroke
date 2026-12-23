@@ -52,6 +52,9 @@ const learned = (rules: CategoryRules, word: string) =>
   Object.hasOwn(rules, word) ? rules[word] : undefined;
 
 export function guessCategory(note: string, rules: CategoryRules = {}): Category {
+  // A whole shop name, remembered from a statement.
+  const whole = learned(rules, note.trim().toLowerCase());
+  if (whole) return whole;
   const words = noteWords(note);
   for (const word of words) {
     const category = learned(rules, word);

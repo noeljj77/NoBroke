@@ -1,7 +1,8 @@
-import type { Payment } from "../shared/capture.ts";
+import { captureId, type Payment } from "../shared/capture.ts";
 import type { Category } from "../shared/categories.ts";
+import type { Day } from "../shared/dates.ts";
+import { hashText } from "../shared/hash.ts";
 import type { Capture } from "../shared/schemas.ts";
-import { hashText } from "./session.ts";
 
 /** More than this waiting means something is wrong with the automation. */
 const MAX_WAITING = 300;
@@ -43,7 +44,7 @@ export async function saveCapture(db: D1Database, source: Capture["source"], pay
   if ((waiting ?? 0) >= MAX_WAITING) return "full";
   // The bank's number makes a repeated text the same capture. Wallet gives no number, so each one is new.
   const id = payment.reference
-    ? `cap-${(await hashText(`${payment.reference}|${payment.amount}|${payment.paidOn}`)).slice(0, 32)}`
+    ? await captureId({ ...payment, reference: payment.reference })
     : `cap-${crypto.randomUUID()}`;
   const { meta } = await db
     .prepare(
@@ -57,6 +58,12 @@ export async function saveCapture(db: D1Database, source: Capture["source"], pay
 
 export const ignoreCapture = (db: D1Database, id: string, ignored: boolean) =>
   db.prepare("UPDATE captures SET ignored = ? WHERE id = ?").bind(Number(ignored), id).run();
+
+/** Payments he said were not spending. */
+export async function listIgnored(db: D1Database, from: Day, to: Day): Promise<string[]> {
+  const { results } = await db.prepare("SELECT id FROM captures WHERE ignored = 1 AND paid_on BETWEEN ? AND ?").bind(from, to).all<{ id: string }>();
+  return results.map(({ id }) => id);
+}
 
 interface Row extends Omit<Capture, "toPerson" | "last"> {
   toPerson: number;

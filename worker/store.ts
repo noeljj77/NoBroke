@@ -96,6 +96,12 @@ export async function listExpenses(db: D1Database, from: Day, to: Day): Promise<
   return results.map((row) => fromRow<Expense>(row, EXPENSE_COLUMNS));
 }
 
+/** Like listExpenses, with deleted ones too. */
+export async function listAllExpenses(db: D1Database, from: Day, to: Day): Promise<Expense[]> {
+  const { results } = await db.prepare("SELECT * FROM expenses WHERE spent_on BETWEEN ? AND ? ORDER BY spent_on, id").bind(from, to).all<Row>();
+  return results.map((row) => fromRow<Expense>(row, EXPENSE_COLUMNS));
+}
+
 /** Expenses with money owed back, and every payback for them. */
 export async function listOwing(db: D1Database): Promise<Expense[]> {
   const { results } = await db

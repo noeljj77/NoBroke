@@ -7,6 +7,7 @@ import type { z } from "zod";
 import type { Backup } from "../shared/backup.ts";
 import { readBankText, readWallet } from "../shared/capture.ts";
 import { addMonths, monthEnd, monthStart, todayIn } from "../shared/dates.ts";
+import type { History } from "../shared/import.ts";
 import { formatMoney } from "../shared/money.ts";
 import {
   type AppState,
@@ -29,12 +30,13 @@ import {
   ignoreCapture,
   isKey,
   listCaptures,
+  listIgnored,
   noteResult,
   removeKey,
   saveCapture,
 } from "./captures.ts";
 import { getPushKey, push, removeDevice, saveDevice } from "./push.ts";
-import { latestRate, refreshRate } from "./rates.ts";
+import { latestRate, listRates, refreshRate } from "./rates.ts";
 import { sendReminders } from "./reminders.ts";
 import { logDueCharges, removeChargesAfter } from "./renewals.ts";
 import {
@@ -52,6 +54,7 @@ import {
   getRules,
   getSettings,
   getSubscription,
+  listAllExpenses,
   listExpenses,
   listOwing,
   listSubscriptions,
@@ -202,6 +205,17 @@ app.get("/state", async (c) => {
 app.get("/expenses", async (c) => {
   const { from, to } = check(rangeSchema, c.req.query());
   return c.json(await listExpenses(c.env.DB, from, to));
+});
+
+/** For comparing a bank statement with what is already here. The statement itself never comes to the server. */
+app.get("/history", async (c) => {
+  const { from, to } = check(rangeSchema, c.req.query());
+  const [expenses, ignored, rates] = await Promise.all([
+    listAllExpenses(c.env.DB, from, to),
+    listIgnored(c.env.DB, from, to),
+    listRates(c.env.DB),
+  ]);
+  return c.json({ expenses, ignored, rates } satisfies History);
 });
 
 // Saves return the stored row, which is the newer one if this change came too late.

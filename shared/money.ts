@@ -37,6 +37,10 @@ const grouping = {
   AED: new Intl.NumberFormat("en-US"),
 };
 
+/** The rate for a day: the last one saved by then, or the first one ever saved. `rates` is in date order. */
+export const rateOn = (rates: { day: string; rate: number }[], day: string): number | undefined =>
+  (rates.findLast((r) => r.day <= day) ?? rates[0])?.rate;
+
 /** ₹1,23,456 or AED 1,234.50. Decimals appear only when there are some. */
 export function formatMoney({ amount, currency }: Money): string {
   const size = Math.abs(amount);

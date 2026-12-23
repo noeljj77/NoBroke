@@ -1,4 +1,5 @@
 import { addDays, type Day, isDay, makeDay } from "./dates.ts";
+import { hashText } from "./hash.ts";
 import { type Currency, MAX_AMOUNT, type Money, toMinor } from "./money.ts";
 
 export interface Payment extends Money {
@@ -16,7 +17,7 @@ const ignored: Reading = { ok: false, reason: "ignored" };
 const unreadable: Reading = { ok: false, reason: "unreadable" };
 
 /** EXAMPLE STORE becomes Example Store. Names already in mixed case are left alone. */
-function tidyName(text: string): string {
+export function tidyName(text: string): string {
   const name = text.replace(/\s+/g, " ").trim().slice(0, 60);
   if (/\p{Ll}{2}/u.test(name)) return name;
   return name.replace(/[\p{L}\p{M}']+/gu, (word) => word.charAt(0) + word.slice(1).toLowerCase());
@@ -69,6 +70,10 @@ export function readWallet(input: { shop: string; amount: string }, usual: Curre
     payment: { amount, currency, shop: tidyName(input.shop), toPerson: false, paidOn: today, reference: null },
   };
 }
+
+/** The same UPI payment always gets the same ID, whether it came from a text or a statement. */
+export const captureId = async ({ reference, amount, paidOn }: { reference: string; amount: number; paidOn: Day }) =>
+  `cap-${(await hashText(`${reference}|${amount}|${paidOn}`)).slice(0, 32)}`;
 
 /** An expense or capture that is probably the same payment. */
 export function findTwin<T extends Money & { id: string }>(payment: Money & { id: string; paidOn: Day }, others: T[], dayOf: (item: T) => Day): T | undefined {

@@ -1,15 +1,11 @@
+import { bytes, toHex } from "../shared/hash.ts";
+
 const DAY_MS = 86_400_000;
 export const SESSION_DAYS = 90;
 export const MIN_PASSCODE = 10;
 
 const LOCK_MS = 15 * 60_000;
 const MAX_TRIES = 5;
-
-const bytes = (text: string) => new TextEncoder().encode(text);
-const toHex = (buffer: ArrayBuffer) =>
-  [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
-export const hashText = async (text: string) => toHex(await crypto.subtle.digest("SHA-256", bytes(text)));
 
 // The key comes from the passcode, so changing the passcode ends every session.
 const signingKey = (passcode: string) =>

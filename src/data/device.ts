@@ -1,6 +1,8 @@
 /** A small key and value store in IndexedDB, which survives closing the app. */
 const NAME = "nobroke";
 const STORE = "items";
+/** Where a statement he is part-way through is kept, so closing the app does not lose his answers. */
+export const HALF_DONE = "statement";
 
 let opening: Promise<IDBDatabase> | null = null;
 

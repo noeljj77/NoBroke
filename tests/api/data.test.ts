@@ -1,6 +1,7 @@
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { History } from "../../shared/import.ts";
 import type { AppState, Expense } from "../../shared/schemas.ts";
 import worker from "../../worker/index.ts";
 import { call, clearDatabase, expense, mockRate, PASSCODE, settings, signIn, subscription } from "./helpers.ts";
@@ -24,6 +25,20 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+it("gives what a bank statement is compared with: deleted and skipped ones too, and every daily rate", async () => {
+  await state();
+  await put("/expenses", expense());
+  await put("/expenses", expense({ id: "expense-0002", deleted: true }));
+  await put("/expenses", expense({ id: "expense-0003", spentOn: "2027-02-01" }));
+  await env.DB.prepare("INSERT INTO captures (id, source, amount, currency, shop, to_person, paid_on, received_at, ignored) VALUES ('cap-1', 'upi', 1, 'INR', '', 0, '2027-03-09', 1, 1), ('cap-2', 'upi', 1, 'INR', '', 0, '2027-03-09', 1, 0)").run();
+  const history = await (await call("GET", "/history?from=2027-03-01&to=2027-03-31", { cookie })).json<History>();
+  expect(history.expenses.map((e) => [e.id, e.deleted])).toEqual([["expense-0001", false], ["expense-0002", true]]);
+  expect(history.ignored).toEqual(["cap-1"]);
+  expect(history.rates).toEqual([{ day: "2027-03-10", rate: 25 }]);
+  expect((await call("GET", "/history?from=2027-03-01&to=2027-03-31")).status).toBe(401);
+  expect((await call("GET", "/history?from=x&to=y", { cookie })).status).toBe(400);
 });
 
 describe("expenses", () => {

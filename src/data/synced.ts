@@ -1,7 +1,7 @@
 import type { Category } from "../../shared/categories.ts";
 import type { AppState, Expense, Settings, Subscription } from "../../shared/schemas.ts";
 import { api, ApiError, type Backend, type SyncStatus } from "./api.ts";
-import { device } from "./device.ts";
+import { device, HALF_DONE } from "./device.ts";
 import { stopReminders } from "./reminders.ts";
 
 /** A change made on this device that the server has not confirmed yet. */
@@ -156,7 +156,10 @@ export function createSynced(): Backend {
       return applyChanges(fresh, inTurn([...waiting, ...since()]));
     } catch (error) {
       // Signed out from elsewhere: hide what was saved here, but keep what has not been sent.
-      if (isSignedOut(error)) await device.remove(SNAPSHOT);
+      if (isSignedOut(error)) {
+        await device.remove(SNAPSHOT);
+        await device.remove(HALF_DONE);
+      }
       await report(!isSignedOut(error));
       throw error;
     }
@@ -184,6 +187,10 @@ export function createSynced(): Backend {
       });
       loading = mine;
       return mine;
+    },
+    history: async (from, to) => {
+      await flush();
+      return api.history(from, to);
     },
     backup: async () => {
       await flush();

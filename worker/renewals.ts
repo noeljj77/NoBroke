@@ -1,6 +1,8 @@
 import type { Day } from "../shared/dates.ts";
+import { rateOn } from "../shared/money.ts";
 import { chargeId, chargesUntil } from "../shared/renewals.ts";
 import type { Settings } from "../shared/schemas.ts";
+import { listRates } from "./rates.ts";
 import { listSubscriptions } from "./store.ts";
 
 /**
@@ -17,12 +19,10 @@ export async function logDueCharges(
   const due = (await listSubscriptions(db)).filter((s) => s.cancelledOn === null && s.nextRenewal <= today);
   if (due.length === 0) return;
 
-  const { results: rates } = await db
-    .prepare("SELECT day, rate FROM market_rates ORDER BY day")
-    .all<{ day: Day; rate: number }>();
-  const rateOn = (day: Day) => settings?.ownRate ?? (rates.findLast((r) => r.day <= day) ?? rates[0])?.rate;
+  const rates = await listRates(db);
+  const rateFor = (day: Day) => settings?.ownRate ?? rateOn(rates, day);
   // With no rate at all, wait. The charges stay due and are logged next time.
-  if (rateOn(today) === undefined) return;
+  if (rateFor(today) === undefined) return;
 
   for (const subscription of due) {
     const { days, next } = chargesUntil(subscription, today);
@@ -37,7 +37,7 @@ export async function logDueCharges(
              FROM subscriptions WHERE ${stillDue}
              ON CONFLICT (id) DO NOTHING`,
           )
-          .bind(chargeId(subscription.id, day), rateOn(day) ?? null, day, now, subscription.id, subscription.nextRenewal),
+          .bind(chargeId(subscription.id, day), rateFor(day) ?? null, day, now, subscription.id, subscription.nextRenewal),
       ),
       db
         .prepare(`UPDATE subscriptions SET next_renewal = ?, trial = 0 WHERE ${stillDue}`)
