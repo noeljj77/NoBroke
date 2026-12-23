@@ -23,7 +23,7 @@ test("accessible: signing in and every tab", async ({ page }) => {
   }
 });
 
-test("accessible: forms, importing and Wrapped", async ({ page }) => {
+test("accessible: the forms", async ({ page }) => {
   await page.getByRole("button", { name: "Try it with sample data" }).click();
   await page.getByLabel("Add an expense").fill("45 aed careem yesterday");
   await check(page, "typing an expense");
@@ -35,7 +35,10 @@ test("accessible: forms, importing and Wrapped", async ({ page }) => {
   await page.getByRole("button", { name: "Add a subscription or bill" }).click();
   await check(page, "subscription form");
   await page.getByRole("button", { name: "Close" }).click();
+});
 
+test("accessible: importing a statement", async ({ page }) => {
+  await page.getByRole("button", { name: "Try it with sample data" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Import a statement" }).click();
   await check(page, "import");
@@ -46,9 +49,10 @@ test("accessible: forms, importing and Wrapped", async ({ page }) => {
   await check(page, "a question");
   await sheet.getByRole("button", { name: "Put the last 5 in Other" }).click();
   await check(page, "check before adding");
-  await sheet.getByRole("button", { name: "Close" }).click();
+});
 
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+test("accessible: every part of Wrapped", async ({ page }) => {
+  await page.getByRole("button", { name: "Try it with sample data" }).click();
   await page.getByRole("button", { name: "December so far" }).click();
   for (let part = 1; part <= 7; part++) {
     await check(page, `Wrapped ${part}`);
