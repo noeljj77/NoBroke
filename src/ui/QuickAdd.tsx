@@ -97,14 +97,14 @@ export function QuickAdd({ share, onForm }: {
   return (
     <form onSubmit={(e) => void submit(e)} className="grid gap-2">
       {text.trim() === "" && wanted.length > 0 && (
-        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none]" role="group" aria-label="Add a usual expense">
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 py-0.5 [scrollbar-width:none]" role="group" aria-label="Add a usual expense">
           {wanted.map((usual) => (
             <button
               key={`${usual.note}${usual.amount}`}
               type="button"
               disabled={saving}
               onClick={() => void save({ kind: "spend", ...usual, spentOn: today })}
-              className="btn shrink-0 border border-line text-sm font-medium"
+              className="btn shrink-0 text-sm font-medium"
             >
               {usual.note} <Amount {...usual} className="text-soft" />
             </button>
@@ -138,10 +138,10 @@ export function QuickAdd({ share, onForm }: {
         </div>
       )}
       <div className="flex gap-2">
-        <div className="flex min-w-0 flex-1 items-center rounded-2xl border border-line bg-raised focus-within:border-marigold">
+        <div className="flex min-w-0 flex-1 items-center rounded-full border border-line bg-raised focus-within:border-text">
           <input
             aria-label="Add an expense"
-            className="min-h-13 w-full bg-transparent pl-4 outline-none placeholder:text-soft"
+            className="min-h-13 w-full bg-transparent pl-5 outline-none placeholder:text-soft"
             placeholder={settings.spending === "AED" ? "18 shawarma" : "80 auto"}
             value={text}
             onChange={(e) => {
@@ -168,7 +168,7 @@ export function QuickAdd({ share, onForm }: {
             <Icon name="form" />
           </button>
         </div>
-        <button type="submit" aria-label="Save expense" disabled={!result.ok || saving} className="grid size-13.5 shrink-0 place-items-center rounded-2xl bg-marigold text-ink disabled:bg-raised disabled:text-soft">
+        <button type="submit" aria-label="Save expense" disabled={!result.ok || saving} className="grid size-13.5 shrink-0 place-items-center rounded-full bg-text text-ink disabled:bg-raised disabled:text-soft">
           <Icon name="plus" />
         </button>
       </div>

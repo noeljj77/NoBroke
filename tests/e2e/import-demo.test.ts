@@ -55,3 +55,13 @@ for (const [name, size] of [
     expect(calls).toEqual([]);
   });
 }
+
+test("a month with nothing in it offers to import a statement", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try it with sample data" }).click();
+  await page.getByRole("link", { name: "Expenses", exact: true }).click();
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Month before" }).click();
+  await expect(page.getByText("Nothing logged this month.")).toBeVisible();
+  await page.getByRole("button", { name: "Import a statement" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Choose a file")).toBeAttached();
+});

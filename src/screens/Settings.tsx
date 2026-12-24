@@ -63,8 +63,8 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
   const set = (change: Partial<typeof settings>) => void wallet.saveSettings({ ...settings, ...change });
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <h1 className="col-span-full text-xl font-bold">Settings</h1>
+    <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+      <h1 className="col-span-full pb-5 text-xl font-bold">Settings</h1>
       <Group title="Budget">
         <SavedField
           label={`Monthly budget in ${budgetCurrency === "INR" ? "rupees" : "dirhams"}`}
@@ -273,9 +273,9 @@ function Import() {
     }
   }
   return (
-    <label className="btn relative justify-self-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-marigold">
+    <label className="btn relative justify-self-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text">
       {busy ? "Bringing it in" : "Bring in a backup"}
-      <input type="file" accept="application/json,.json" disabled={busy} onChange={(e) => void read(e)} className="absolute inset-0 cursor-pointer opacity-0" />
+      <input type="file" accept="application/json,.json" disabled={busy} onChange={(e) => void read(e)} className="absolute -inset-px cursor-pointer opacity-0" />
     </label>
   );
 }

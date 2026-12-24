@@ -137,13 +137,13 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="grid gap-2">
-          <label className={`${resume ? "btn" : "btn-main"} relative min-h-12 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-marigold`}>
+          <label className={`${resume ? "btn" : "btn-main"} relative min-h-12 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text`}>
             {busy ? "Reading it" : "Choose a file"}
             <input
               type="file"
               accept=".csv,.pdf,.txt,text/csv,text/plain,application/pdf"
               disabled={busy}
-              className="absolute inset-0 cursor-pointer opacity-0"
+              className="absolute -inset-px cursor-pointer opacity-0"
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";

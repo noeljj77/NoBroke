@@ -50,11 +50,11 @@ export function Choice<T extends string>(props: {
   return (
     <fieldset className="min-w-0">
       <legend className={props.showLabel ? "mb-1.5 text-sm text-soft" : "sr-only"}>{props.label}</legend>
-      <div className="flex rounded-xl bg-raised p-1">
+      <div className="flex rounded-full bg-raised p-1">
         {props.options.map(([value, text]) => (
           <label key={value} className="relative flex-1 cursor-pointer">
             <input type="radio" name={name} value={value} checked={props.value === value} onChange={() => props.onChange(value)} className="peer absolute inset-0 size-full cursor-pointer opacity-0" />
-            <span className="grid min-h-11 place-items-center rounded-lg px-3 text-center text-sm font-semibold leading-tight text-soft peer-checked:bg-text peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marigold">
+            <span className="grid min-h-11 place-items-center rounded-full px-3 text-center text-sm font-semibold leading-tight text-soft peer-checked:bg-text peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">
               {text}
             </span>
           </label>
@@ -79,7 +79,7 @@ export function Switch(props: { label: string; checked: boolean; disabled?: bool
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 has-disabled:cursor-default has-disabled:opacity-50">
       <span>{props.label}</span>
       <input type="checkbox" role="switch" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} className="peer sr-only" />
-      <span className="relative h-7 w-12 shrink-0 rounded-full bg-line after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-text after:transition-transform after:duration-150 after:motion-reduce:transition-none peer-checked:bg-marigold peer-checked:after:translate-x-5 peer-checked:after:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-marigold" />
+      <span className="relative h-7 w-12 shrink-0 rounded-full bg-line after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-text after:transition-transform after:duration-150 after:motion-reduce:transition-none peer-checked:bg-text peer-checked:after:translate-x-5 peer-checked:after:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text" />
     </label>
   );
 }

@@ -15,7 +15,7 @@ import { inMonth, justMonth, longDay, placeName, shortDay, zoneOf } from "../ui/
 
 const heading = "text-sm font-semibold text-soft";
 
-export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettings, onExpenses }: {
+export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettings, onExpenses, onImport }: {
   safe: SafeToSpend;
   onForm: (draft: Draft) => void;
   onOpen: (expense: Expense) => void;
@@ -23,6 +23,7 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
   onSubscription: (subscription: Subscription) => void;
   onSettings: () => void;
   onExpenses: () => void;
+  onImport: () => void;
 }) {
   const wallet = useWallet();
   const { settings, today, rate, expenses, subscriptions } = wallet;
@@ -39,7 +40,7 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
     !wallet.isDemo && expenses.length >= 20 && (!settings.lastBackup || daysBetween(settings.lastBackup, today) >= 30);
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-x-12 lg:grid-cols-6">
       <header className="col-span-full flex items-center justify-between gap-3">
         <h1 className="text-lg font-bold leading-tight sm:text-xl">{longDay(today)}</h1>
         {settings.twoCurrencies && (
@@ -73,7 +74,7 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
       )}
 
       {/* Two stacks on a wide screen. On a phone they dissolve into one list, in order of importance. */}
-      <div className="contents lg:col-span-3 lg:grid lg:grid-cols-1 lg:content-start lg:gap-3">
+      <div className="contents lg:col-span-3 lg:grid lg:grid-cols-1 lg:content-start">
       {upcoming.length > 0 && (
         <section className="tile order-1 col-span-full">
           <h2 className={heading}>Next charges</h2>
@@ -97,7 +98,7 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
       )}
 
       </div>
-      <div className="contents lg:col-span-3 lg:grid lg:grid-cols-1 lg:content-start lg:gap-3">
+      <div className="contents lg:col-span-3 lg:grid lg:grid-cols-1 lg:content-start">
       <DaysTile month={month} onOpen={onOpen} />
       {debts.length > 0 && (
         <section className="tile order-4 col-span-full">
@@ -121,7 +122,12 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
       <section className="tile order-5 col-span-full">
         <h2 className={heading}>Recent</h2>
         {expenses.length === 0 ? (
-          <p className="mt-3">Nothing here yet. Type something like &ldquo;18 shawarma&rdquo; in the box below.</p>
+          <>
+            <p className="mt-3">Nothing here yet. Type something like &ldquo;18 shawarma&rdquo; in the box below, or bring in what you already spent.</p>
+            <button type="button" className="btn mt-4" onClick={onImport}>
+              Import a statement
+            </button>
+          </>
         ) : (
           <>
             <ul className="mt-2 divide-y divide-line">
@@ -169,7 +175,7 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
 }
 
 function SafeTile({ safe, currency, onSettings }: { safe: SafeToSpend; currency: Currency; onSettings: () => void }) {
-  const box = "tile col-span-full flex min-h-52 flex-col justify-between lg:col-span-4";
+  const box = "tile col-span-full flex min-h-52 flex-col justify-between border-t-0! lg:col-span-4";
   if (safe.state === "no-budget") {
     return (
       <section className={box}>
@@ -193,7 +199,7 @@ function SafeTile({ safe, currency, onSettings }: { safe: SafeToSpend; currency:
       <h2 className="text-lg font-semibold">{title}</h2>
       <div>
         <div style={{ fontSize: `min(${75 / Math.max(letters, 10)}rem, ${180 / Math.max(letters, 8)}vw)` }}>
-          <Amount amount={shown} currency={currency} className={`figure block ${state === "ok" ? "text-marigold" : "text-text"}`} />
+          <Amount amount={shown} currency={currency} className="figure block" />
         </div>
         <p className="mt-4 text-soft">
           {state === "ok" && (
@@ -229,7 +235,7 @@ function MonthTile({ month }: { month: Expense[] }) {
   const both = rupees + dirhams;
 
   return (
-    <section className="tile col-span-full flex flex-col justify-between gap-5 lg:col-span-2">
+    <section className="tile col-span-full flex flex-col justify-between gap-5 lg:col-span-2 lg:border-t-0!">
       <div>
         <h2 className={heading}>Spent this month</h2>
         <Amount amount={total} currency={home} className="figure mt-3 block text-4xl" />
@@ -248,13 +254,13 @@ function MonthTile({ month }: { month: Expense[] }) {
       {settings.twoCurrencies && both > 0 && (
         <div>
           <div className="flex h-2 gap-0.5" aria-hidden="true">
-            {rupees > 0 && <div className="rounded-full bg-marigold" style={{ flexGrow: rupees, minWidth: 4 }} />}
-            {dirhams > 0 && <div className="rounded-full bg-lilac" style={{ flexGrow: dirhams, minWidth: 4 }} />}
+            {rupees > 0 && <div className="rounded-full bg-text" style={{ flexGrow: rupees, minWidth: 4 }} />}
+            {dirhams > 0 && <div className="rounded-full bg-bar" style={{ flexGrow: dirhams, minWidth: 4 }} />}
           </div>
           <ul className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
             {(["INR", "AED"] as const).map((currency) => (
               <li key={currency} className="flex items-center gap-2">
-                <span aria-hidden="true" className={`size-2.5 rounded-full ${currency === "INR" ? "bg-marigold" : "bg-lilac"}`} />
+                <span aria-hidden="true" className={`size-2.5 rounded-full ${currency === "INR" ? "bg-text" : "bg-bar"}`} />
                 <Amount amount={native(currency)} currency={currency} />
                 <span className="text-soft">{Math.round(((currency === "INR" ? rupees : dirhams) / both) * 100)}%</span>
               </li>

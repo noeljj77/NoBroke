@@ -31,6 +31,7 @@ interface Slide {
   body: ReactNode;
 }
 const INK = "bg-ink text-text";
+const PAPER = "bg-text text-ink";
 const PLAIN = "flex h-full flex-col justify-center gap-5";
 const LEAD = "text-2xl font-semibold leading-snug";
 
@@ -45,7 +46,7 @@ function slidesFor(w: Wrapped, home: Currency): Slide[] {
       body: (
         <div className={PLAIN}>
           <h2 className={LEAD}>{w.finished ? `In ${name} you spent` : `So far in ${name} you've spent`}</h2>
-          <BigAmount amount={w.total} currency={home} className="text-marigold" />
+          <BigAmount amount={w.total} currency={home} />
           {w.change && (
             <p className={LEAD}>
               {w.change.amount === 0 ? (
@@ -65,7 +66,7 @@ function slidesFor(w: Wrapped, home: Currency): Slide[] {
   if (top) {
     slides.push({
       id: "category",
-      tone: "bg-marigold text-ink",
+      tone: PAPER,
       body: (
         <div className={PLAIN}>
           <h2 className={LEAD}>Most of it went on</h2>
@@ -81,7 +82,7 @@ function slidesFor(w: Wrapped, home: Currency): Slide[] {
   if (w.biggest) {
     slides.push({
       id: "biggest",
-      tone: "bg-text text-ink",
+      tone: INK,
       body: (
         <div className={PLAIN}>
           <h2 className={LEAD}>Your biggest single purchase</h2>
@@ -99,15 +100,15 @@ function slidesFor(w: Wrapped, home: Currency): Slide[] {
     const rupees = Math.max(30, Math.min(70, rupeeShare));
     slides.push({
       id: "split",
-      tone: "bg-lilac text-ink",
+      tone: PAPER,
       body: (
         <div className="-mx-6 -mb-[calc(env(safe-area-inset-bottom)+1.5rem)] -mt-20 flex h-[calc(100%+6.5rem+env(safe-area-inset-bottom))] flex-col">
           <h2 className="sr-only">Rupees against dirhams</h2>
-          <div className="story-grow story-wide relative isolate flex flex-col justify-end gap-2 px-6 pb-6 pt-20" style={{ flexBasis: `${rupees}%` }}>
+          <div className="story-grow flex flex-col justify-end gap-2 px-6 pb-6 pt-20" style={{ flexBasis: `${rupees}%` }}>
             <BigAmount amount={INR} currency="INR" />
             <p className={LEAD}>in rupees, {rupeeShare}%</p>
           </div>
-          <div className="flex flex-1 flex-col justify-start gap-2 px-6 pt-6">
+          <div className="story-wide relative isolate flex flex-1 flex-col justify-start text-text gap-2 px-6 pt-6">
             <BigAmount amount={AED} currency="AED" />
             <p className={LEAD}>in dirhams, {100 - rupeeShare}%</p>
           </div>
@@ -115,11 +116,11 @@ function slidesFor(w: Wrapped, home: Currency): Slide[] {
       ),
     });
   }
-  if (w.days) slides.push({ id: "days", tone: "bg-raised text-text", body: <Days wrapped={w} days={w.days} home={home} /> });
+  if (w.days) slides.push({ id: "days", tone: INK, body: <Days wrapped={w} days={w.days} home={home} /> });
   if (w.subscriptions) {
     slides.push({
       id: "subscriptions",
-      tone: INK,
+      tone: PAPER,
       body: (
         <div className={PLAIN}>
           <h2 className={LEAD}>Subscriptions and bills took</h2>
@@ -141,7 +142,7 @@ function Days({ wrapped, days, home }: { wrapped: Wrapped; days: NonNullable<Wra
   // Weeks start on Monday. The first of January 2024 was one.
   const blanks = (((daysBetween("2024-01-01", wrapped.month) % 7) + 7) % 7);
   const look = (day: Day) => {
-    if (day === busiest.day) return "bg-marigold text-ink";
+    if (day === busiest.day) return "bg-text text-ink";
     if (spent[day]) return "bg-bar text-text";
     const over = day >= days.from && (wrapped.finished ? day <= days.to : day < days.to);
     return over ? "border-2 border-text text-text" : "text-soft";

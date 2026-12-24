@@ -63,7 +63,7 @@ export function ImportOffer({ onImport, onSkip }: { onImport: () => void; onSkip
           Start empty
         </button>
       </div>
-      <p className="text-sm text-soft">You can also do this later in Settings.</p>
+      <p className="text-sm text-soft">You can also do this later, from Expenses or Settings.</p>
     </main>
   );
 }
@@ -99,7 +99,7 @@ export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings
   const other: Currency = home === "INR" ? "AED" : "INR";
   const sample = { amount: other === "AED" ? 4500 : 100000, currency: other };
   const pick = (label: string, chosen: boolean, onClick: () => void) => (
-    <button key={label} type="button" aria-pressed={chosen} onClick={onClick} className={`min-h-14 rounded-2xl border-2 bg-tile px-5 text-left text-lg font-semibold ${chosen ? "border-text" : "border-transparent"}`}>
+    <button key={label} type="button" aria-pressed={chosen} onClick={onClick} className={`min-h-14 rounded-2xl border bg-tile px-5 text-left text-lg font-semibold ${chosen ? "border-text" : "border-line text-soft"}`}>
       {label}
     </button>
   );

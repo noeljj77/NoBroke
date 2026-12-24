@@ -5,12 +5,10 @@ import { justMonth, shortDay } from "./text.ts";
 const WIDTH = 1080;
 const HEIGHT = 1350;
 const EDGE = 84;
-const INK = "#131016";
-const TEXT = "#f3eef5";
-const SOFT = "#aea5b5";
-const BAR = "#75697f";
-const MARIGOLD = "#ffb938";
-const LILAC = "#cdbfe0";
+const INK = "#000000";
+const TEXT = "#ffffff";
+const SOFT = "#a1a1a1";
+const BAR = "#6b6b6b";
 
 const face = (size: number, weight = 700, width = "condensed") => `${weight} ${width} ${size}px "Bricolage Grotesque Variable", system-ui, sans-serif`;
 
@@ -56,7 +54,7 @@ export async function drawCard(wrapped: Wrapped, currency: Currency, hideAmounts
     : quiet >= 3
       ? [String(quiet), "days without spending anything"]
       : [String(wrapped.purchases), wrapped.purchases === 1 ? "purchase" : "purchases"];
-  write(headline, EDGE, 520, { size: 210, color: MARIGOLD });
+  write(headline, EDGE, 520, { size: 210 });
   write(under, EDGE, 600, { size: 44, body: true });
 
   const most = wrapped.categories[0]?.amount ?? 1;
@@ -72,8 +70,8 @@ export async function drawCard(wrapped: Wrapped, currency: Currency, hideAmounts
     const y = 1108;
     const gap = 8;
     const left = Math.max(24, Math.min(room - 24 - gap, ((room - gap) * rupeeShare) / 100));
-    bar(EDGE, y, left, 24, MARIGOLD);
-    bar(EDGE + left + gap, y, room - left - gap, 24, LILAC);
+    bar(EDGE, y, left, 24, TEXT);
+    bar(EDGE + left + gap, y, room - left - gap, 24, BAR);
     write(`Rupees ${rupeeShare}%`, EDGE, y + 76, { size: 40, body: true, max: 420 });
     write(`Dirhams ${100 - rupeeShare}%`, WIDTH - EDGE, y + 76, { size: 40, align: "right", body: true, max: 420 });
   } else if (wrapped.days) {

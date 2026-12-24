@@ -17,8 +17,8 @@ export function Subscriptions({ onOpen }: { onOpen: (subscription: Subscription)
   const left = stillToCharge(active, today, home, rate);
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <h1 className="col-span-full text-xl font-bold">Subscriptions</h1>
+    <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+      <h1 className="col-span-full pb-5 text-xl font-bold">Subscriptions</h1>
       {subscriptions.length === 0 && (
         <section className="tile col-span-full">
           <p className="max-w-md">
@@ -53,7 +53,7 @@ export function Subscriptions({ onOpen }: { onOpen: (subscription: Subscription)
 function List({ title, items, onOpen }: { title: string; items: Subscription[]; onOpen: (subscription: Subscription) => void }) {
   if (items.length === 0) return null;
   return (
-    <section className="tile self-start">
+    <section className="tile">
       <h2 className="text-sm font-semibold text-soft">{title}</h2>
       <ul className="mt-2 divide-y divide-line">
         {items.map((s) => (
@@ -105,7 +105,7 @@ export function Decisions({ onOpen }: { onOpen: (subscription: Subscription) => 
   return soon.map(({ s, by }) => {
     const when = whenIs(daysBetween(today, by), shortDay(by));
     return (
-      <section key={s.id} className="col-span-full rounded-3xl bg-marigold p-5 text-ink" aria-label={`${s.name} needs a decision`}>
+      <section key={s.id} className="col-span-full mb-7 rounded-3xl bg-text p-5 text-ink" aria-label={`${s.name} needs a decision`}>
         <h2 className="text-lg font-bold wrap-anywhere">
           {by === s.nextRenewal ? `${s.name} ends ${when}` : `Cancel ${s.name} ${when === "today" || when === "tomorrow" ? when : `by ${shortDay(by)}`}`}
         </h2>
@@ -114,11 +114,11 @@ export function Decisions({ onOpen }: { onOpen: (subscription: Subscription) => 
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {s.cancelUrl && (
-            <a href={s.cancelUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 font-semibold text-text focus-visible:outline-ink">
+            <a href={s.cancelUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-semibold text-text focus-visible:outline-ink">
               Go to cancel page
             </a>
           )}
-          <button type="button" className="min-h-11 rounded-xl border-2 border-ink px-4 font-semibold focus-visible:outline-ink" onClick={() => void wallet.cancelSubscription(s)}>
+          <button type="button" className="min-h-11 rounded-full border-2 border-ink px-5 font-semibold focus-visible:outline-ink" onClick={() => void wallet.cancelSubscription(s)}>
             I cancelled it
           </button>
           <button type="button" className="min-h-11 px-2 font-semibold underline underline-offset-4 focus-visible:outline-ink" onClick={() => onOpen(s)}>

@@ -194,7 +194,7 @@ function Main({ startImport }: { startImport: boolean }) {
 
       <main className="mx-auto w-full max-w-5xl">
         <div
-          className={`px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-8 ${tab === "settings" ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]" : "pb-[calc(env(safe-area-inset-bottom)+12.5rem)] lg:pb-4"}`}
+          className={`px-5 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-8 ${tab === "settings" ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]" : "pb-[calc(env(safe-area-inset-bottom)+12.5rem)] lg:pb-4"}`}
         >
           {update && (
             <div role="status" className="tile mb-3 flex items-center justify-between gap-4 py-3!">
@@ -223,14 +223,14 @@ function Main({ startImport }: { startImport: boolean }) {
               )}
             </p>
           )}
-          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onWrapped={setStory} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} />}
-          {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} />}
+          {tab === "home" && <Home safe={safe} onForm={start} onOpen={edit} onWrapped={setStory} onSubscription={openRegular} onSettings={() => go("settings")} onExpenses={() => go("expenses")} onImport={() => setImporting(true)} />}
+          {tab === "expenses" && <Expenses onOpen={edit} onWrapped={setStory} onImport={() => setImporting(true)} />}
           {tab === "subscriptions" && <Subscriptions onOpen={openRegular} />}
           {tab === "settings" && <SettingsScreen onImport={() => setImporting(true)} />}
         </div>
         {tab !== "settings" && (
           <div
-            className={`fixed inset-x-0 z-20 border-t border-line bg-ink px-3 py-3 lg:sticky lg:bottom-0 lg:border-0 lg:px-6 lg:pb-6 ${typing ? "bottom-(--keyboard)" : "bottom-[calc(env(safe-area-inset-bottom)+3.5rem)]"}`}
+            className={`fixed inset-x-0 z-20 border-t border-line bg-ink px-5 py-3 lg:sticky lg:bottom-0 lg:border-0 lg:px-6 lg:pb-6 ${typing ? "bottom-(--keyboard)" : "bottom-[calc(env(safe-area-inset-bottom)+3.5rem)]"}`}
           >
             {tab === "subscriptions" ? (
               <button type="button" className="btn-main min-h-13 w-full" onClick={() => openRegular()}>
