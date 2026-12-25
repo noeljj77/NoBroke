@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useState } from "react";
 import { CATEGORIES, type Category } from "../../shared/categories.ts";
 import { addDays, addMonths, monthEnd, parts } from "../../shared/dates.ts";
-import { type Currency, toMinor } from "../../shared/money.ts";
+import { amountProblem, type Currency, toMinor } from "../../shared/money.ts";
 import { chargesUntil, type Cycle } from "../../shared/renewals.ts";
 import { type Subscription, subscriptionSchema } from "../../shared/schemas.ts";
 import { stamp, useWallet } from "../data/wallet.ts";
@@ -50,7 +50,7 @@ export function SubscriptionSheet({ editing, onClose }: { editing?: Subscription
     event.preventDefault();
     const minor = toMinor(amount);
     if (!name.trim()) return setProblem("Type a name.");
-    if (!minor) return setProblem("Type a price above zero.");
+    if (!minor) return setProblem(amountProblem(amount, "Type a price above zero."));
     if (!nextRenewal) return setProblem("Pick the next charge date.");
     const moved = !editing || restarting || nextRenewal !== editing.nextRenewal;
     if (moved && nextRenewal < today) return setProblem("The next charge can't be in the past.");

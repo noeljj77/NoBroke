@@ -16,6 +16,7 @@ const HELP: Record<QuickAddProblem, string> = {
   zero: "The amount needs to be above zero.",
   negative: "Leave out the minus. For money back, type refund 50.",
   "too-large": "That amount is too large to save.",
+  "other-currency": "NoBroke only keeps rupees and dirhams. Type what it cost in one of those.",
 };
 
 const KINDS = { spend: "", refund: "Refund", payback: "Paid back" } as const;

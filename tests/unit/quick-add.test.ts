@@ -36,6 +36,27 @@ describe("quick add", () => {
     expect(read("20 kebab")).toMatchObject({ amount: 2000, note: "kebab" });
   });
 
+  it.each([
+    ["2 lakh car", 20000000, "car"],
+    ["rs 1.5 lakh rent", 15000000, "rent"],
+    ["1.234 lac inr bike", 12340000, "bike"],
+    ["1 crore house", 1000000000, "house"],
+    ["1.2345k desk", 123450, "desk"],
+  ])("counts the zeros in %s", (text, amount, note) => expect(read(text)).toMatchObject({ ok: true, amount, note }));
+
+  it("is not confused by words that only look like lakh or crore", () => {
+    expect(read("20 crab")).toMatchObject({ amount: 2000, note: "crab" });
+    expect(read("30 lace")).toMatchObject({ amount: 3000, note: "lace" });
+  });
+
+  it.each(["$1,000.50 laptop", "20 usd game", "€15 lunch", "game 20 dollars", "steam $20 card 75", "2 lakh usd car"])("does not save %s as dirhams", (text) =>
+    expect(read(text)).toEqual({ ok: false, problem: "other-currency" }),
+  );
+  it("still takes a rupee or dirham amount beside another currency", () => {
+    expect(read("$5 steam card 20 aed")).toMatchObject({ ok: true, amount: 2000, currency: "AED" });
+    expect(read("caesar 20 salad")).toMatchObject({ ok: true, amount: 2000 });
+  });
+
   it("uses the last number, and can swap to another", () => {
     expect(read("2 coffee 30")).toMatchObject({ amount: 3000, note: "2 coffee", choices: 2, choice: 1 });
     expect(read("2 coffee 30", { choice: 0 })).toMatchObject({ amount: 200, note: "coffee 30" });

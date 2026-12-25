@@ -13,11 +13,12 @@ export const MAX_AMOUNT = 100_000_000_000;
 /**
  * Turns typed digits such as "1,250.5" into minor units.
  * Works on the text itself, so 1.005 never suffers from decimal rounding.
+ * Commas may only group thousands, so "12,50" is refused instead of becoming 1250.
  */
 export function toMinor(text: string): number | null {
-  const match = /^(\d*)(?:\.(\d*))?$/.exec(text.replaceAll(",", "").trim());
+  const match = /^(\d*|\d{1,3}(?:,\d{2,3})*,\d{3})(?:\.(\d*))?$/.exec(text.trim());
   if (!match) return null;
-  const whole = match[1] ?? "";
+  const whole = (match[1] ?? "").replaceAll(",", "");
   const decimals = match[2] ?? "";
   if (whole === "" && decimals === "") return null;
   const cents = Number(decimals.slice(0, 2).padEnd(2, "0"));
@@ -25,11 +26,26 @@ export function toMinor(text: string): number | null {
   return Number(whole || "0") * 100 + cents + roundUp;
 }
 
+/** What to say about an amount that could not be read. */
+export const amountProblem = (text: string, otherwise: string) =>
+  text.includes(",") && toMinor(text) === null ? "Use a dot for the decimals, such as 12.50." : otherwise;
+
 /** Converts for display. `rate` is always rupees per dirham. */
 export function convert(money: Money, to: Currency, rate: number): number {
   if (!Number.isFinite(rate) || rate <= 0) throw new RangeError("The rate must be above zero.");
   if (money.currency === to) return money.amount;
   return Math.round(to === "INR" ? money.amount * rate : money.amount / rate);
+}
+
+/**
+ * Keeps an amount worth the same in the other currency. A whole amount is used when it is
+ * worth exactly as much, so switching there and back gives what he typed.
+ */
+export function switchCurrency(money: Money, to: Currency, rate: number): Money {
+  if (money.currency === to) return money;
+  const exact = Math.max(1, convert(money, to, rate));
+  const whole = { amount: Math.round(exact / 100) * 100, currency: to };
+  return whole.amount > 0 && convert(whole, money.currency, rate) === money.amount ? whole : { amount: exact, currency: to };
 }
 
 const grouping = {

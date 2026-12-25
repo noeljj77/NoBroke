@@ -36,6 +36,12 @@ Tran Date,CHQNO,PARTICULARS,DR,CR,BAL,SOL
     ]);
   });
 
+  test("a decimal comma is left for him to read, not made 100 times bigger", () => {
+    const statement = read('Date,Description,Debit (AED)\n05/11/2026,EXAMPLE CAFE,"12,50"\n06/11/2026,EXAMPLE MARKET,"1,250.00"');
+    expect(statement).toMatchObject({ unread: 1 });
+    expect(statement.payments.map((p) => p.amount)).toEqual([125000]);
+  });
+
   test("one amount column with a debit or credit column beside it", () => {
     expect(brief("Date,Description,Amount (AED),Dr/Cr\n05/11/2026,EXAMPLE MARKET,45.00,DR\n06/11/2026,SALARY,900.00,CR")).toEqual([["2026-11-05", 4500, "AED", "Example Market"]]);
   });

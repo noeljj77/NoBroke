@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, formatMoney, spokenMoney, toMinor } from "../../shared/money.ts";
+import { amountProblem, convert, formatMoney, spokenMoney, switchCurrency, toMinor } from "../../shared/money.ts";
 
 describe("toMinor", () => {
   it.each([
@@ -11,6 +11,12 @@ describe("toMinor", () => {
     ["1.005", 101],
     ["19.99", 1999],
   ])("reads %s", (text, minor) => expect(toMinor(text)).toBe(minor));
+
+  it("never drops a decimal comma, which would make it 100 times too big", () => {
+    for (const text of ["12,50", "1,5", "1.000,50", "1,00,00", ",50", "1234,567"]) expect(toMinor(text), text).toBeNull();
+    expect(amountProblem("12,50", "other")).toContain("Use a dot");
+    expect(amountProblem("abc", "other")).toBe("other");
+  });
 
   it.each(["", ".", "abc", "-5", "1.2.3"])("refuses %j", (text) => expect(toMinor(text)).toBeNull());
 });
@@ -28,6 +34,18 @@ describe("convert", () => {
 
   it.each([0, -1, Number.NaN, Infinity])("refuses a rate of %s", (rate) => {
     expect(() => convert({ amount: 1, currency: "AED" }, "INR", rate)).toThrow(RangeError);
+  });
+});
+
+describe("switchCurrency", () => {
+  it.each([1000, 10, 3000, 100000, 99999])("gives %s back after switching there and back", (typed) => {
+    for (const rate of [25, 25.2753, 30]) {
+      const rupees = { amount: typed * 100, currency: "INR" } as const;
+      expect(switchCurrency(switchCurrency(rupees, "AED", rate), "INR", rate)).toEqual(rupees);
+    }
+  });
+  it("keeps it worth the same", () => {
+    expect(switchCurrency({ amount: 100000, currency: "INR" }, "AED", 30)).toEqual({ amount: 3333, currency: "AED" });
   });
 });
 
