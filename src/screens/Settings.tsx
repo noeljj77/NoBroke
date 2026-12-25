@@ -1,6 +1,6 @@
-import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type Backup, backupSchema, toCsv, toRestore } from "../../shared/backup.ts";
-import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
+import { amountProblem, convert, type Currency, formatMoney, MAX_AMOUNT, switchCurrency, toMinor } from "../../shared/money.ts";
 import { ONLY_DEMO } from "../data/demo.ts";
 import { stamp, useWallet } from "../data/wallet.ts";
 import { CaptureSetup } from "./CaptureSetup.tsx";
@@ -17,7 +17,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A box that saves when he leaves it or presses return. */
+/** What is typed but not saved yet, for one tab. A refresh gives no chance to save it properly. */
+const draftKey = (label: string) => `draft:${label}`;
+
+/** A box that saves when he leaves it or presses return, and when he leaves the page or refreshes. */
 function SavedField(props: {
   label: string;
   hint?: string;
@@ -25,13 +28,34 @@ function SavedField(props: {
   numeric?: boolean;
   onSave: (text: string) => string | null;
 }) {
-  const [text, setText] = useState(props.value);
+  const { isDemo, say } = useWallet();
+  const key = draftKey(props.label);
+  const [text, setText] = useState(() => (isDemo ? null : sessionStorage.getItem(key)) ?? props.value);
   const [seen, setSeen] = useState(props.value);
   const [problem, setProblem] = useState<string | null>(null);
   if (seen !== props.value) {
     setSeen(props.value);
     setText(props.value);
   }
+  function save() {
+    sessionStorage.removeItem(key);
+    const wrong = text === props.value ? null : props.onSave(text);
+    setProblem(wrong);
+    return wrong;
+  }
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  });
+  useEffect(() => {
+    // Typed before a refresh.
+    if (sessionStorage.getItem(key) !== null) latest.current();
+    // Going back removes this box without leaving it first.
+    return () => {
+      const wrong = latest.current();
+      if (wrong) say(`${props.label} was not changed. ${wrong}`);
+    };
+  }, [key, props.label, say]);
   return (
     <div>
       <Field label={props.label} {...(props.hint && { hint: props.hint })}>
@@ -41,8 +65,11 @@ function SavedField(props: {
           maxLength={40}
           inputMode={props.numeric ? "decimal" : "text"}
           autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => text !== props.value && setProblem(props.onSave(text))}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (!isDemo) sessionStorage.setItem(key, e.target.value);
+          }}
+          onBlur={save}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
       </Field>
@@ -77,7 +104,7 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
               return null;
             }
             const amount = toMinor(text);
-            if (!amount || amount > MAX_AMOUNT) return "Type an amount above zero.";
+            if (!amount || amount > MAX_AMOUNT) return amountProblem(text, "Type an amount above zero.");
             set({ budget: { amount, currency: budgetCurrency } });
             return null;
           }}
@@ -90,9 +117,7 @@ export function SettingsScreen({ onImport }: { onImport: () => void }) {
             options={CURRENCY_NAMES}
             onChange={(currency) => {
               if (!settings.budget) return;
-              // Keeps the budget worth the same, rounded to a whole rupee or dirham.
-              const amount = Math.max(100, Math.round(convert(settings.budget, currency, rate) / 100) * 100);
-              set({ budget: { amount, currency } });
+              set({ budget: switchCurrency(settings.budget, currency, rate) });
             }}
           />
         )}

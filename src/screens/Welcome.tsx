@@ -1,5 +1,5 @@
-import { type FormEvent, type ReactNode, useState } from "react";
-import { convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { amountProblem, convert, type Currency, formatMoney, MAX_AMOUNT, toMinor } from "../../shared/money.ts";
 import type { Settings } from "../../shared/schemas.ts";
 import { signIn } from "../data/api.ts";
 import { InstallGuide } from "../ui/InstallGuide.tsx";
@@ -78,9 +78,18 @@ export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Each question is a step in the history, so the phone's Back goes to the one before it.
+  useEffect(() => {
+    // Refreshing starts again from the first question.
+    history.replaceState(null, "");
+    const onBack = () => setStep((now) => Math.min(now, (history.state as { step?: number } | null)?.step ?? 0));
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+
   async function finish(withBudget: boolean) {
     const amount = withBudget ? toMinor(budget) : null;
-    if (withBudget && (!amount || amount > MAX_AMOUNT)) return setProblem("Type an amount above zero, or skip this.");
+    if (withBudget && (!amount || amount > MAX_AMOUNT)) return setProblem(amountProblem(budget, "Type an amount above zero, or skip this."));
     setBusy(true);
     const place = two ? spending : home;
     const ok = await onDone({
@@ -93,7 +102,8 @@ export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings
       timeZone: zoneOf(spending),
       lastBackup: null,
     });
-    if (!ok) setBusy(false);
+    if (ok) history.go(-step);
+    else setBusy(false);
   }
 
   const other: Currency = home === "INR" ? "AED" : "INR";
@@ -154,7 +164,10 @@ export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings
         onSubmit={(e) => {
           e.preventDefault();
           if (last) void finish(true);
-          else setStep(step + 1);
+          else {
+            history.pushState({ step: step + 1 }, "");
+            setStep(step + 1);
+          }
         }}
       >
         <p className="text-soft">
@@ -164,7 +177,7 @@ export function Setup({ rate, onDone }: { rate: number | null; onDone: (settings
         <div className="grid gap-3">{current.body}</div>
         <div className="flex gap-3">
           {step > 0 && (
-            <button type="button" className="btn min-h-12" onClick={() => setStep(step - 1)}>
+            <button type="button" className="btn min-h-12" onClick={() => history.back()}>
               Back
             </button>
           )}

@@ -491,6 +491,12 @@ function Question({ group, answer, onAnswer, onSplit, children }: {
   const [note, setNote] = useState(answer?.note ?? group.shop);
   const [owedBy, setOwedBy] = useState(answer?.owedBy ?? null);
   const title = useRef<HTMLHeadingElement>(null);
+  // The second half of a double tap on the last question must not answer this one.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
   // Moves VoiceOver to the new question, and back to the top on a small phone.
   useEffect(() => {
     title.current?.focus();
@@ -499,7 +505,7 @@ function Question({ group, answer, onAnswer, onSplit, children }: {
   const [first] = group.items;
   const choose = (category: Category | null) => onAnswer({ category, note: note.trim() || group.shop, owedBy });
   return (
-    <div className="grid gap-5">
+    <div className={`grid gap-5 ${settled ? "" : "pointer-events-none"}`}>
       <div>
         <h3 ref={title} tabIndex={-1} className="text-2xl font-bold leading-tight outline-none wrap-anywhere">
           {group.shop === "" ? "What was this payment?" : group.toPerson ? `What did you pay ${group.shop} for?` : `What was ${group.shop}?`}

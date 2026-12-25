@@ -3,6 +3,7 @@ import { addDays, addMonths, type Day, daysBetween, monthEnd, monthOf } from "..
 import { type Currency, formatMoney } from "../../shared/money.ts";
 import { type Wrapped, wrapUp } from "../../shared/wrapped.ts";
 import { useWallet } from "../data/wallet.ts";
+import { useBackCloses } from "../ui/back.ts";
 import { Amount, Icon, IconButton, Switch } from "../ui/bits.tsx";
 import { justMonth, longDay, monthName } from "../ui/text.ts";
 import { count, drawCard } from "../ui/wrappedCard.ts";
@@ -253,6 +254,7 @@ export function WrappedStory({ month, onClose }: { month: string; onClose: () =>
   const first = `${month}-01`;
   const before = monthOf(addMonths(first, -1));
   const ready = hasMonth(month) && hasMonth(before);
+  useBackCloses(dialog);
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();

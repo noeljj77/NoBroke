@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { type Currency, formatMoney, spokenMoney } from "../../shared/money.ts";
+import { useBackCloses } from "./back.ts";
 
 export function Amount({ amount, currency, className }: { amount: number; currency: Currency; className?: string }) {
   return (
@@ -88,6 +89,7 @@ export function Switch(props: { label: string; checked: boolean; disabled?: bool
 export function Sheet(props: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  useBackCloses(ref);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
