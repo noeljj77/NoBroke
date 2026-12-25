@@ -1,4 +1,4 @@
-import { addMonths, type Day, daysInMonth, makeDay, monthEnd, monthOf, monthStart, parts } from "./dates.ts";
+import { addDays, addMonths, type Day, daysInMonth, makeDay, monthEnd, monthOf, monthStart, parts } from "./dates.ts";
 import { convert, type Currency, type Money } from "./money.ts";
 import type { EntryKind } from "./quick-add.ts";
 
@@ -32,6 +32,12 @@ export function totalSpent(entries: Entry[], currency: Currency, from: Day, to: 
   return total;
 }
 
+/** What this month came to up to today, and what he has dated later in it. */
+export const monthSoFar = (entries: Entry[], today: Day, currency: Currency) => ({
+  spent: totalSpent(entries, currency, monthStart(today), today),
+  later: totalSpent(entries, currency, addDays(today, 1), monthEnd(today)),
+});
+
 export type SafeToSpend =
   | { state: "no-budget" }
   | {
@@ -44,40 +50,50 @@ export type SafeToSpend =
       daysLeft: number;
     };
 
+/**
+ * Worked out in the budget's own currency, and only then shown in another. Otherwise
+ * a new rate could put him over budget in one currency and not in the other.
+ */
 export function safeToSpend(input: {
   budget: Money | null;
-  entries: Entry[];
-  /** From `stillToCharge`, in the same currency. */
+  entries: (Entry & { id?: string; refundOf?: string | null })[];
+  /** From `stillToCharge`, in the budget's currency. */
   stillToCharge: number;
   today: Day;
+  /** What to show the answer in. */
   currency: Currency;
-  /** Today's rate, used only to show the budget in this currency. */
+  /** Today's rate, used only to show the answer in that currency. */
   rate: number;
 }): SafeToSpend {
   const { budget, entries, today, currency, rate } = input;
   if (!budget) return { state: "no-budget" };
 
+  const isEveryday = (entry: Entry) =>
+    entry.kind === "spend" && entry.pace === "normal" && entry.subscriptionId === null && entry.spentOn === today;
+  const boughtToday = new Set(entries.filter(isEveryday).map((entry) => entry.id));
   let settled = 0;
   let spentToday = 0;
   for (const entry of entries) {
     if (monthOf(entry.spentOn) !== monthOf(today) || entry.pace === "excluded") continue;
-    const everyday =
-      entry.kind === "spend" &&
-      entry.pace === "normal" &&
-      entry.subscriptionId === null &&
-      entry.spentOn === today;
-    if (everyday) spentToday += spending(entry, currency);
-    else settled += spending(entry, currency);
+    // Bought and returned on the same day is not spending. Any other money back is shared over the days left.
+    const returned = Boolean(entry.refundOf) && entry.spentOn === today && boughtToday.has(entry.refundOf ?? undefined);
+    if (isEveryday(entry) || returned) spentToday += spending(entry, budget.currency);
+    else settled += spending(entry, budget.currency);
   }
+  settled += Math.min(0, spentToday);
+  spentToday = Math.max(0, spentToday);
 
   const daysLeft = parts(monthEnd(today)).day - parts(today).day + 1;
-  const pool = convert(budget, currency, rate) - settled - input.stillToCharge;
+  const show = (amount: number) => convert({ amount, currency: budget.currency }, currency, rate);
+  const pool = budget.amount - settled - input.stillToCharge;
   const share = Math.max(0, Math.floor(pool / daysLeft));
   if (pool - spentToday < 0) {
-    return { state: "over-month", amount: spentToday - pool, share, daysLeft };
+    return { state: "over-month", amount: Math.max(1, show(spentToday - pool)), share: show(share), daysLeft };
   }
   const left = share - spentToday;
-  return { state: left < 0 ? "over-today" : "ok", amount: Math.abs(left), share, daysLeft };
+  return left < 0
+    ? { state: "over-today", amount: Math.max(1, show(-left)), share: show(share), daysLeft }
+    : { state: "ok", amount: show(left), share: show(share), daysLeft };
 }
 
 /** This month so far against the same number of days last month. */

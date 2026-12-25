@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMonths, type Entry, safeToSpend, stillOwed, totalSpent } from "../../shared/stats.ts";
+import { compareMonths, type Entry, monthSoFar, safeToSpend, stillOwed, totalSpent } from "../../shared/stats.ts";
 
 const entry = (change: Partial<Entry>): Entry => ({
   kind: "spend",
@@ -61,6 +61,25 @@ describe("safe to spend today", () => {
     expect(safe([entry({ kind: "refund", amount: 10000 })])).toMatchObject({ amount: 11000 });
   });
 
+  it("gives one verdict in both currencies when the rate has moved", () => {
+    const budget = { amount: 300000, currency: "INR" };
+    const entries = [entry({ amount: 11000, rate: 25 })];
+    const rupees = safe(entries, { budget, currency: "INR", rate: 30 });
+    const dirhams = safe(entries, { budget, currency: "AED", rate: 30 });
+    expect(rupees).toMatchObject({ state: "over-today", amount: 245000 });
+    expect(dirhams).toMatchObject({ state: "over-today", amount: 8167 });
+  });
+
+  it("does not count something bought and returned today", () => {
+    const shoes = { ...entry({ amount: 50000 }), id: "shoes" };
+    const back = (change: object) => ({ ...entry({ kind: "refund", amount: 50000 }), refundOf: "shoes", ...change });
+    expect(safe([shoes, back({})])).toMatchObject({ state: "ok", amount: 10000, share: 10000 });
+    expect(safe([shoes, back({ amount: 45000 })])).toMatchObject({ state: "ok", amount: 5000 });
+    // A refund for something older still never inflates today.
+    expect(safe([{ ...shoes, spentOn: "2026-12-02" }, back({})])).toMatchObject({ state: "ok", amount: 10000 });
+    expect(safe([shoes, back({ refundOf: "other" })])).toMatchObject({ state: "over-today" });
+  });
+
   it("ignores other months, and shows the budget in either currency", () => {
     expect(safe([entry({ spentOn: "2026-11-22", amount: 90000 })])).toMatchObject({ amount: 10000 });
     expect(safe([], { currency: "INR" })).toMatchObject({ amount: 250000 });
@@ -78,6 +97,13 @@ describe("totals", () => {
   it("uses each expense's own rate, so a new rate cannot move the past", () => {
     const entries = [entry({ rate: 22 }), entry({ rate: 25 })];
     expect(totalSpent(entries, "INR", "2026-12-01", "2026-12-31")).toBe(22000 + 25000);
+  });
+
+  it("keeps what is dated later this month apart, so it matches the comparison", () => {
+    const entries = [entry({ spentOn: "2026-12-10", amount: 90000 }), entry({ spentOn: "2026-12-28", amount: 50000 })];
+    expect(monthSoFar(entries, "2026-12-25", "AED")).toEqual({ spent: 90000, later: 50000 });
+    expect(compareMonths(entries, "2026-12-25", "AED").current).toBe(90000);
+    expect(monthSoFar(entries, "2026-12-31", "AED")).toEqual({ spent: 140000, later: 0 });
   });
 
   it("compares the same number of days, even against a shorter month", () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CATEGORIES } from "../../shared/categories.ts";
 import { addMonths, monthEnd, monthOf } from "../../shared/dates.ts";
 import type { Expense } from "../../shared/schemas.ts";
-import { totalSpent } from "../../shared/stats.ts";
+import { monthSoFar, totalSpent } from "../../shared/stats.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount, IconButton } from "../ui/bits.tsx";
 import { ExpenseRow } from "../ui/ExpenseRow.tsx";
@@ -30,9 +30,14 @@ export function Expenses({ onOpen, onWrapped, onImport }: { onOpen: (expense: Ex
   );
   const days = [...new Set(list.map((e) => e.spentOn))];
   const move = (by: number) => setMonth(monthOf(addMonths(`${month}-01`, by)));
+  const isNow = !searching && month === monthOf(today);
+  const soFar = monthSoFar(list, today, settings.home);
   const total = searching
     ? totalSpent(list, settings.home, "2000-01-01", "9999-12-31")
-    : totalSpent(list, settings.home, `${month}-01`, monthEnd(`${month}-01`));
+    : isNow
+      ? soFar.spent
+      : totalSpent(list, settings.home, `${month}-01`, monthEnd(`${month}-01`));
+  const counted = isNow ? list.filter((e) => e.spentOn <= today).length : list.length;
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -77,7 +82,12 @@ export function Expenses({ onOpen, onWrapped, onImport }: { onOpen: (expense: Ex
       ) : (
         <>
           <p className="text-soft">
-            <Amount amount={total} currency={settings.home} className="font-semibold text-text" /> across {list.length} {list.length === 1 ? "entry" : "entries"}
+            <Amount amount={total} currency={settings.home} className="font-semibold text-text" /> across {counted} {counted === 1 ? "entry" : "entries"}
+            {counted < list.length && (
+              <>
+                , and <Amount amount={soFar.later} currency={settings.home} /> dated later
+              </>
+            )}
           </p>
           {days.map((day) => (
             <section key={day} className="tile py-3!">

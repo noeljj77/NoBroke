@@ -163,7 +163,7 @@ function Main({ startImport }: { startImport: boolean }) {
   const safe = safeToSpend({
     budget: settings.budget,
     entries: expenses.filter(inMonth(monthOf(today))),
-    stillToCharge: stillToCharge(subscriptions, today, settings.home, rate),
+    stillToCharge: stillToCharge(subscriptions, today, settings.budget?.currency ?? settings.home, rate),
     today,
     currency: settings.home,
     rate,

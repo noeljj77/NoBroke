@@ -3,7 +3,7 @@ import { addDays, addMonths, daysBetween, monthEnd, monthOf, monthStart, parts }
 import { type Currency, formatMoney, spokenMoney } from "../../shared/money.ts";
 import { yearlyCost } from "../../shared/renewals.ts";
 import type { Expense, Subscription } from "../../shared/schemas.ts";
-import { compareMonths, type SafeToSpend, spending, stillOwed, totalSpent } from "../../shared/stats.ts";
+import { compareMonths, monthSoFar, type SafeToSpend, spending, stillOwed, totalSpent } from "../../shared/stats.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount, Choice, IconButton } from "../ui/bits.tsx";
 import { ExpenseRow } from "../ui/ExpenseRow.tsx";
@@ -28,7 +28,8 @@ export function Home({ safe, onForm, onOpen, onWrapped, onSubscription, onSettin
   const wallet = useWallet();
   const { settings, today, rate, expenses, subscriptions } = wallet;
   const { home } = settings;
-  const month = expenses.filter(inMonth(monthOf(today)));
+  // What he dated later this month is shown apart, so every total here is up to today.
+  const month = expenses.filter((e) => inMonth(monthOf(today))(e) && e.spentOn <= today);
   const lastMonth = monthOf(addMonths(monthStart(today), -1));
   const other: Currency = settings.spending === "AED" ? "INR" : "AED";
   const upcoming = subscriptions.filter((s) => !s.cancelledOn).slice(0, 3);
@@ -223,7 +224,7 @@ function SafeTile({ safe, currency, onSettings }: { safe: SafeToSpend; currency:
 function MonthTile({ month }: { month: Expense[] }) {
   const { settings, today, expenses } = useWallet();
   const { home } = settings;
-  const total = totalSpent(month, home, monthStart(today), monthEnd(today));
+  const { spent, later } = monthSoFar(expenses, today, home);
   const { current, previous, days } = compareMonths(expenses, today, home);
   const change = current - previous;
   const native = (currency: Currency) =>
@@ -238,7 +239,12 @@ function MonthTile({ month }: { month: Expense[] }) {
     <section className="tile col-span-full flex flex-col justify-between gap-5 lg:col-span-2 lg:border-t-0!">
       <div>
         <h2 className={heading}>Spent this month</h2>
-        <Amount amount={total} currency={home} className="figure mt-3 block text-4xl" />
+        <Amount amount={spent} currency={home} className="figure mt-3 block text-4xl" />
+        {later !== 0 && (
+          <p className="mt-3 text-sm">
+            <Amount amount={later} currency={home} /> more is dated later this month.
+          </p>
+        )}
         <p className="mt-3 text-sm text-soft">
           {previous === 0 ? (
             "There was nothing by this point last month."
