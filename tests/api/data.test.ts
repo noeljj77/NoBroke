@@ -48,6 +48,13 @@ describe("expenses", () => {
     expect((await state()).expenses).toEqual([dinner]);
   });
 
+  it("gives one by its ID, even after it was deleted", async () => {
+    await put("/expenses", expense({ deleted: true }));
+    expect(await (await call("GET", "/expenses/expense-0001", { cookie })).json()).toMatchObject({ id: "expense-0001", deleted: true });
+    expect(await (await call("GET", "/expenses/never-saved", { cookie })).json()).toBeNull();
+    expect((await call("GET", "/expenses/expense-0001")).status).toBe(401);
+  });
+
   it("saves once however often it is retried", async () => {
     await Promise.all([put("/expenses", expense()), put("/expenses", expense()), put("/expenses", expense())]);
     expect((await state()).expenses).toHaveLength(1);

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Category } from "../../shared/categories.ts";
 import { addMonths, type Day, monthEnd, monthOf, monthStart, todayIn } from "../../shared/dates.ts";
+import { moneyBack } from "../../shared/links.ts";
+import { formatMoney } from "../../shared/money.ts";
 import { type AppState, BATCH_SIZE, type Batch, type Capture, type Expense, type Settings, type Subscription } from "../../shared/schemas.ts";
 import { ApiError, type Backend } from "./api.ts";
 
@@ -15,6 +17,9 @@ type NewExpense = Omit<Expense, "id" | "rate" | "updatedAt" | "deleted"> & { id?
 
 /** Always newer than the version it replaces, even if this device's clock is behind. */
 export const stamp = (previous = 0) => Math.max(Date.now(), previous + 1);
+
+/** How long to wait for the newest version before saving on top of what this device has. */
+const PATIENCE = 2500;
 
 const twoMonths = (today: Day) => [monthOf(today), monthOf(addMonths(monthStart(today), -1))];
 const byId = (list: Expense[]) => new Map(list.map((e) => [e.id, e]));
@@ -161,6 +166,26 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     [save],
   );
 
+  /**
+   * Saves what he changed in a form, on top of the newest version. The form may have been open
+   * for a while, and another device may have changed the rest since.
+   */
+  const edit = useCallback(
+    async (opened: Expense, typed: Partial<Expense>): Promise<"saved" | "failed" | "deleted"> => {
+      const changed = Object.fromEntries(Object.entries(typed).filter(([key, value]) => value !== opened[key as keyof Expense])) as Partial<Expense>;
+      const here = expenses.get(opened.id) ?? opened;
+      const late = new Promise<null>((resolve) => setTimeout(resolve, PATIENCE, null));
+      const there = await Promise.race([backend.expense(opened.id), late]).catch(() => null);
+      const newest = there && there.updatedAt > here.updatedAt ? there : here;
+      if (newest.deleted) {
+        put(newest);
+        return "deleted";
+      }
+      return (await change(newest, changed)) ? "saved" : "failed";
+    },
+    [backend, change, expenses, put],
+  );
+
   const setIgnoredOnServer = useCallback(
     async (id: string, on: boolean) => {
       setIgnored((now) => {
@@ -190,21 +215,34 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     async (expense: Expense, text = "Deleted") => {
       const gone = { ...expense, deleted: true, updatedAt: stamp(expense.updatedAt) };
       if (await save(gone, expense)) {
+        // Money that came back for it means nothing without it, and would make the totals too low.
+        // It may have come back in a month that is not loaded.
+        const isOld = months !== "all" && !twoMonths(today).includes(monthOf(expense.spentOn));
+        const later = isOld ? await backend.range(expense.spentOn, "9999-12-31").catch(() => []) : [];
+        const back = moneyBack(expense.id, [...keepNewest(expenses, later).values()]).filter((e) => !e.deleted);
+        const goneBack: Expense[] = [];
+        for (const e of back) {
+          const next = { ...e, deleted: true, updatedAt: stamp(e.updatedAt) };
+          if (await save(next, e)) goneBack.push(next);
+        }
         // Undoing a review puts the payment back on the list. Deleting it later should not.
         const skip = expense.id.startsWith("cap-") && text === "Deleted";
         if (skip) void setIgnoredOnServer(expense.id, true);
-        say(text, [
+        const [one, ...others] = goneBack;
+        const also = !one ? "" : `, with the ${others.length > 0 ? "money" : formatMoney(one)} that came back`;
+        say(text + also, [
           {
             label: "Undo",
             run: () => {
               if (skip) void setIgnoredOnServer(expense.id, false);
               void save({ ...expense, updatedAt: stamp(gone.updatedAt) }, gone);
+              for (const e of goneBack) void save({ ...e, deleted: false, updatedAt: stamp(e.updatedAt) }, e);
             },
           },
         ]);
       }
     },
-    [save, say, setIgnoredOnServer],
+    [backend, expenses, months, save, say, setIgnoredOnServer, today],
   );
 
   const saveSubscription = useCallback(
@@ -335,6 +373,7 @@ export function useWalletState(backend: Backend, first: AppState, onSignedOut: (
     needEverything,
     add,
     change,
+    edit,
     remove,
     saveSettings,
     remember,

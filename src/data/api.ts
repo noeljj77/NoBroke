@@ -31,6 +31,8 @@ export interface Backend {
   cached(): Promise<AppState | null>;
   load(): Promise<AppState>;
   range(from: Day, to: Day): Promise<Expense[]>;
+  /** The newest saved version, even if it was deleted. */
+  expense(id: string): Promise<Expense | null>;
   /** What is already here around these dates, for comparing with a bank statement. */
   history(from: Day, to: Day): Promise<History>;
   backup(): Promise<Backup>;
@@ -94,6 +96,7 @@ export const api: Backend = {
   cached: async () => null,
   load: () => request("GET", "/state"),
   range: (from, to) => request("GET", `/expenses?from=${from}&to=${to}`),
+  expense: (id) => request("GET", `/expenses/${encodeURIComponent(id)}`),
   history: (from, to) => request("GET", `/history?from=${from}&to=${to}`),
   backup: () => request("GET", "/backup"),
   saveExpense: (expense) => request("PUT", "/expenses", expense),

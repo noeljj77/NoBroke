@@ -1,11 +1,14 @@
+import { moneyBack } from "../../shared/links.ts";
 import type { Expense } from "../../shared/schemas.ts";
+import { stillOwed } from "../../shared/stats.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount } from "./bits.tsx";
 
 const PACE = { normal: "", spread: "spread over the month", excluded: "left out of safe to spend" } as const;
 
 export function ExpenseRow({ expense, onOpen, detail }: { expense: Expense; onOpen: (expense: Expense) => void; detail?: string }) {
-  const { sync } = useWallet();
+  const { sync, expenses } = useWallet();
+  const friend = expense.owedBy || "someone";
   const back = expense.kind !== "spend";
   const about = [
     sync.waiting.has(expense.id) && "Waiting to sync",
@@ -13,7 +16,7 @@ export function ExpenseRow({ expense, onOpen, detail }: { expense: Expense; onOp
     expense.kind === "refund" && "refund",
     expense.kind === "payback" && "paid back",
     PACE[expense.pace],
-    expense.owed > 0 && `${expense.owedBy || "someone"} owes you`,
+    expense.owed > 0 && (stillOwed(expense, moneyBack(expense.id, expenses)) > 0 ? `${friend} owes you` : `${friend} paid you back`),
     detail,
   ].filter(Boolean);
   return (

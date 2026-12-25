@@ -1,9 +1,9 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { CATEGORIES, type Category, guessCategory, wordToRemember } from "../../shared/categories.ts";
+import { findDebt, findPurchase } from "../../shared/links.ts";
 import { convert, formatMoney } from "../../shared/money.ts";
 import { parseQuickAdd, type QuickAddProblem } from "../../shared/quick-add.ts";
 import type { Expense } from "../../shared/schemas.ts";
-import { stillOwed } from "../../shared/stats.ts";
 import { findUsuals } from "../../shared/usuals.ts";
 import { useWallet } from "../data/wallet.ts";
 import { Amount, Icon } from "./bits.tsx";
@@ -43,26 +43,15 @@ export function QuickAdd({ share, onForm }: {
     setPicked(null);
   }
 
-  /** Links "Asha paid me back" to what Asha still owes. */
-  function findDebt(note: string): Expense | undefined {
-    const words = note.toLowerCase();
-    return wallet.expenses.find(
-      (e) =>
-        e.owed > 0 &&
-        e.owedBy !== "" &&
-        words.includes(e.owedBy.toLowerCase()) &&
-        stillOwed(e, wallet.expenses.filter((p) => p.refundOf === e.id)) > 0,
-    );
-  }
-
   async function save(draft: Pick<Expense, "kind" | "amount" | "currency" | "category" | "note" | "spentOn">) {
-    const debt = draft.kind === "payback" ? findDebt(draft.note) : undefined;
+    const about =
+      draft.kind === "payback" ? findDebt(draft.note, wallet.expenses) : draft.kind === "refund" ? findPurchase(draft, wallet.expenses) : undefined;
     setSaving(true);
     const saved = await wallet.add({
       ...draft,
-      category: debt?.category ?? draft.category,
-      pace: debt?.pace ?? "normal",
-      refundOf: debt?.id ?? null,
+      category: about?.category ?? draft.category,
+      pace: about?.pace ?? "normal",
+      refundOf: about?.id ?? null,
       owed: 0,
       owedBy: "",
       subscriptionId: null,

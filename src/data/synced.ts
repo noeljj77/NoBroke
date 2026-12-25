@@ -188,6 +188,10 @@ export function createSynced(): Backend {
       loading = mine;
       return mine;
     },
+    expense: async (id) => {
+      await flush();
+      return api.expense(id);
+    },
     history: async (from, to) => {
       await flush();
       return api.history(from, to);

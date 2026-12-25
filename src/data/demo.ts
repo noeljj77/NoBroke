@@ -181,6 +181,7 @@ export function createDemo(): Backend {
       } satisfies AppState;
     },
     range: async (from, to) => between(from, to),
+    expense: async (id) => expenses.get(id) ?? null,
     history: async (from, to) => ({
       expenses: [...expenses.values()].filter((e) => e.spentOn >= from && e.spentOn <= to),
       ignored: [...ignored],

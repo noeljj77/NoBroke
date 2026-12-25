@@ -1,6 +1,8 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { CATEGORIES, type Category, guessCategory, wordToRemember } from "../../shared/categories.ts";
-import { convert, type Currency, toMinor } from "../../shared/money.ts";
+import { addMonths, monthStart } from "../../shared/dates.ts";
+import { findDebt, findPurchase, leftToRefund } from "../../shared/links.ts";
+import { amountProblem, convert, type Currency, formatMoney, toMinor } from "../../shared/money.ts";
 import type { Expense } from "../../shared/schemas.ts";
 import { type Pace, stillOwed } from "../../shared/stats.ts";
 import { useWallet } from "../data/wallet.ts";
@@ -35,19 +37,35 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const category = picked ?? guessCategory(note, wallet.rules);
-  const original = from.refundOf ? wallet.expenses.find((e) => e.id === from.refundOf) : undefined;
+  // New money back finds what it was for by name, just as it does when typed in the quick box.
+  const isNewBack = kind !== "spend" && !editing && !from.refundOf;
+  const about = !isNewBack ? undefined : kind === "payback" ? findDebt(note, wallet.expenses) : findPurchase({ note, currency, amount: toMinor(amount) ?? 0 }, wallet.expenses);
+  const category = picked ?? about?.category ?? guessCategory(note, wallet.rules);
+  const original = about ?? (from.refundOf ? wallet.expenses.find((e) => e.id === from.refundOf) : undefined);
   const paybacks = editing ? wallet.expenses.filter((e) => e.refundOf === editing.id) : [];
+
+  // A refund for an older purchase may be in a month that is not loaded.
+  const { hasEverything, needEverything } = wallet;
+  const isOld = editing !== undefined && !hasEverything && editing.spentOn < addMonths(monthStart(today), -1);
+  useEffect(() => {
+    if (isOld) needEverything().catch(() => undefined);
+  }, [isOld, needEverything]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const minor = toMinor(amount);
     const owedMinor = kind === "spend" && isOwed ? toMinor(owed) : 0;
-    if (!minor) return setProblem("Type an amount above zero.");
+    if (!minor) return setProblem(amountProblem(amount, "Type an amount above zero."));
     if (owedMinor === null || (isOwed && kind === "spend" && owedMinor === 0)) {
-      return setProblem("Type how much you should get back.");
+      return setProblem(amountProblem(owed, "Type how much you should get back."));
     }
     if (owedMinor > minor) return setProblem("You can't get back more than you paid.");
+    if (kind === "refund" && original) {
+      const left = leftToRefund(original, wallet.expenses, editing?.id);
+      if (left === 0) return setProblem("All of it has already come back.");
+      // In the other currency the rate may have moved, so a little more is possible.
+      if (currency === original.currency && minor > left) return setProblem(`Only ${formatMoney({ amount: left, currency })} of it is left to come back.`);
+    }
     if (!spentOn) return setProblem("Pick a date.");
     setSaving(true);
     const word = kind === "spend" && picked && picked !== guessCategory(note, wallet.rules) ? wordToRemember(note, wallet.rules) : null;
@@ -59,15 +77,16 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
       note: note.trim(),
       category,
       spentOn,
-      pace,
+      pace: about?.pace ?? pace,
       owed: owedMinor,
       owedBy: owedMinor > 0 ? owedBy.trim() : "",
-      refundOf: kind === "spend" ? null : (from.refundOf ?? null),
+      refundOf: kind === "spend" ? null : (about?.id ?? from.refundOf ?? null),
       subscriptionId: from.subscriptionId ?? null,
     };
-    const saved = editing ? await wallet.change(editing, details) : await wallet.add({ ...details, ...(start.id && { id: start.id }) });
+    const saved = editing ? await wallet.edit(editing, details) : (await wallet.add({ ...details, ...(start.id && { id: start.id }) })) ? "saved" : "failed";
     setSaving(false);
-    if (!saved) return;
+    if (saved === "deleted") return setProblem("This was deleted on another device, so your change was not saved.");
+    if (saved === "failed") return;
     wallet.say(editing ? "Changes saved" : `Saved the ${TITLES[kind]}`);
     onClose();
   }
@@ -166,10 +185,10 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
                 type="button"
                 className="btn"
                 onClick={() => {
-                  const left = editing.owed > 0 ? stillOwed(editing, paybacks) : 0;
+                  const left = editing.owed > 0 ? stillOwed(editing, paybacks) : leftToRefund(editing, wallet.expenses);
                   onOpen({
                     kind: editing.owed > 0 ? "payback" : "refund",
-                    amount: left > 0 ? left : editing.owed > 0 ? 0 : editing.amount,
+                    amount: left,
                     currency: editing.currency,
                     category: editing.category,
                     note: editing.owed > 0 ? editing.owedBy : editing.note,
@@ -186,7 +205,7 @@ export function ExpenseSheet({ editing, start = {}, onClose, onOpen }: {
               className="btn"
               onClick={() => {
                 onClose();
-                void wallet.remove(editing);
+                void wallet.remove(wallet.expenses.find((e) => e.id === editing.id) ?? editing);
               }}
             >
               Delete

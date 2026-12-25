@@ -207,6 +207,9 @@ app.get("/expenses", async (c) => {
   return c.json(await listExpenses(c.env.DB, from, to));
 });
 
+/** One expense, even a deleted one, so an old form never overwrites a newer change. Null if it was never saved. */
+app.get("/expenses/:id", async (c) => c.json(await getExpense(c.env.DB, c.req.param("id"))));
+
 /** For comparing a bank statement with what is already here. The statement itself never comes to the server. */
 app.get("/history", async (c) => {
   const { from, to } = check(rangeSchema, c.req.query());
