@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { add, onServer, openSignedIn, row } from "./signed-in.ts";
 
 test.beforeEach(({ page }) => openSignedIn(page));
@@ -188,4 +188,40 @@ test("a second change made just as the first finishes sending is kept", async ({
     .toBe("AED");
   await page.reload();
   await expect(page.getByText("You're in the UAE")).toBeVisible();
+});
+
+/** Changes one straight on the server, as another device would. */
+async function elsewhere(page: Page, note: string, change: object) {
+  const { expenses } = (await (await page.request.get("/api/backup")).json()) as { expenses: { note: string; updatedAt: number }[] };
+  const found = expenses.find((e) => e.note === note);
+  if (!found) throw new Error(`${note} is not on the server.`);
+  expect((await page.request.put("/api/expenses", { data: { ...found, ...change, updatedAt: found.updatedAt + 1 } })).ok()).toBe(true);
+}
+
+test("saving an old form keeps what another device changed", async ({ page }) => {
+  await add(page, "40 stale shoes");
+  await expect(page.getByText("Saved AED 40 for stale shoes")).toBeVisible();
+  await row(page, "stale shoes").click();
+  await elsewhere(page, "stale shoes", { amount: 40000 });
+  await page.getByRole("dialog").getByLabel("What was it?").fill("stale running shoes");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  // The list shows it before it is sent. This message comes after.
+  await expect(page.getByText("Changes saved")).toBeVisible();
+  await expect(row(page, "stale running shoes")).toContainText("AED 400");
+  expect(await onServer(page, "stale running shoes")).toEqual([40000]);
+
+  await row(page, "stale running shoes").click();
+  await elsewhere(page, "stale running shoes", { deleted: true });
+  await page.getByRole("dialog").getByLabel("Amount").fill("41");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("deleted on another device");
+  expect(await onServer(page, "stale running shoes")).toEqual([]);
+});
+
+test("a budget typed just before a refresh is kept", async ({ page }) => {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Monthly budget in rupees").fill("55000");
+  await page.reload();
+  await expect(page.getByLabel("Monthly budget in rupees")).toHaveValue("55000");
+  await expect.poll(async () => ((await (await page.request.get("/api/backup")).json()) as { settings: { budget: unknown } }).settings.budget).toEqual({ amount: 5500000, currency: "INR" });
 });

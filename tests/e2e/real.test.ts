@@ -26,6 +26,13 @@ test("set up, then add, correct, edit, delete and undo", async ({ page }) => {
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Yes, rupees and dirhams" }).click();
     await page.getByRole("button", { name: "Next" }).click();
+    // The phone's Back goes one question back, and keeps what was answered.
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Do you spend in more than one currency?" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByLabel("Your name")).toHaveValue("Test");
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "₹ Rupees" }).click();
     await expect(page.getByText("AED 45 shows as about ₹1,125.")).toBeVisible();
     await page.getByRole("button", { name: "Next" }).click();
